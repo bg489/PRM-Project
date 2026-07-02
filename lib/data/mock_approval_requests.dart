@@ -85,7 +85,8 @@ const List<MockApprovalRequest> mockApprovalRequests = [
     submittedAt: 'Hôm qua, 10:45',
     reviewedAt: 'Hôm qua, 13:30',
     reviewerName: 'Nguyễn Văn Quản Lý',
-    rejectReason: 'Cần chỉnh lại spacing giữa các task card và kiểm tra lại trạng thái sau khi kéo thả.',
+    rejectReason:
+        'Cần chỉnh lại spacing giữa các task card và kiểm tra lại trạng thái sau khi kéo thả.',
   ),
   MockApprovalRequest(
     id: 'ar004',

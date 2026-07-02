@@ -58,7 +58,8 @@ const List<MockActivityLog> mockActivityLogs = [
     userAvatar: 'QL',
     actionType: 'PROJECT_CREATED',
     title: 'Tạo dự án Mobile App v2.0',
-    description: 'Manager đã tạo project mới trong workspace Phát triển Sản phẩm.',
+    description:
+        'Manager đã tạo project mới trong workspace Phát triển Sản phẩm.',
     createdAt: 'Hôm nay, 08:30',
   ),
   MockActivityLog(
@@ -80,7 +81,8 @@ const List<MockActivityLog> mockActivityLogs = [
     userAvatar: 'TM',
     actionType: 'TASK_MOVED',
     title: 'Chuyển task sang Đang làm',
-    description: 'Task “Tạo Kanban board” được chuyển từ Cần làm sang Đang làm.',
+    description:
+        'Task “Tạo Kanban board” được chuyển từ Cần làm sang Đang làm.',
     createdAt: 'Hôm nay, 10:05',
   ),
   MockActivityLog(

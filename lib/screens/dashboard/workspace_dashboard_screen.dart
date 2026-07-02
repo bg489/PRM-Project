@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/mock_users.dart';
+import '../../data/billing_models.dart';
 import '../../data/mock_workspaces.dart';
 import '../board/project_board_screen.dart';
 import 'create_workspace_screen.dart';
@@ -13,6 +14,9 @@ import '../../utils/role_permissions.dart';
 import '../../utils/search_utils.dart';
 import '../user/user_notifications_screen.dart';
 import '../../services/app_data_service.dart';
+import '../billing/pricing_plan_screen.dart';
+import '../billing/workspace_plan_status_card.dart';
+import '../chat/chat_list_screen.dart';
 
 class WorkspaceDashboardScreen extends StatefulWidget {
   final MockUser user;
@@ -114,6 +118,51 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
         .length;
   }
 
+  int getWorkspaceTaskCount(String workspaceId) {
+    return allProjects
+        .where((project) => project.workspaceId == workspaceId)
+        .fold<int>(0, (total, project) => total + project.totalTasks);
+  }
+
+  Future<void> openPricingPlanScreen(MockWorkspace workspace) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PricingPlanScreen(user: widget.user, workspace: workspace),
+      ),
+    );
+
+    if (!mounted) return;
+    await loadDashboard();
+  }
+
+  Future<bool> ensureWorkspaceFeature(
+    MockWorkspace workspace,
+    bool Function(WorkspaceSubscription subscription) allowsFeature,
+  ) async {
+    try {
+      final subscription = await AppDataService.fetchWorkspaceSubscription(
+        workspace.id,
+      );
+      if (allowsFeature(subscription)) return true;
+    } catch (_) {
+      return true;
+    }
+
+    if (!mounted) return false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Tính năng này không có trong gói hiện tại. Vui lòng nâng cấp gói Workspace.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    await openPricingPlanScreen(workspace);
+    return false;
+  }
+
   MockWorkspace? selectedWorkspaceFrom(List<MockWorkspace> visibleWorkspaces) {
     if (visibleWorkspaces.isEmpty || workspaces.isEmpty) return null;
 
@@ -171,17 +220,22 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   Future<void> openCreateWorkspaceScreen() async {
     final newWorkspace = await Navigator.push<MockWorkspace>(
       context,
-      MaterialPageRoute(builder: (_) => const CreateWorkspaceScreen()),
+      MaterialPageRoute(
+        builder: (_) => CreateWorkspaceScreen(currentUser: widget.user),
+      ),
     );
 
-    if (newWorkspace == null) return;
+    if (!mounted || newWorkspace == null) return;
 
     try {
       final savedWorkspace = await AppDataService.createWorkspace(
         name: newWorkspace.name,
         description: newWorkspace.description,
         iconText: newWorkspace.iconText,
+        memberIds: newWorkspace.memberIds,
       );
+
+      if (!mounted) return;
 
       setState(() {
         workspaces.add(savedWorkspace);
@@ -198,6 +252,39 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> openEditWorkspaceScreen(MockWorkspace workspace) async {
+    final updatedWorkspace = await Navigator.push<MockWorkspace>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateWorkspaceScreen(
+          currentUser: widget.user,
+          existingWorkspace: workspace,
+        ),
+      ),
+    );
+
+    if (!mounted || updatedWorkspace == null) return;
+
+    try {
+      final savedWorkspace = await AppDataService.updateWorkspace(
+        updatedWorkspace,
+      );
+      if (!mounted) return;
+
+      setState(() {
+        final index = workspaces.indexWhere(
+          (item) => item.id == savedWorkspace.id,
+        );
+        if (index != -1) {
+          workspaces[index] = savedWorkspace;
+        }
+      });
+      showMessage('Đã cập nhật workspace "${savedWorkspace.name}"');
+    } catch (error) {
+      showMessage('Không thể cập nhật workspace: $error');
+    }
   }
 
   Future<void> openCreateProjectScreen() async {
@@ -217,7 +304,7 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
       ),
     );
 
-    if (newProject == null) return;
+    if (!mounted || newProject == null) return;
 
     try {
       final savedProject = await AppDataService.createProject(
@@ -227,6 +314,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
         description: newProject.description,
         deadline: newProject.deadline,
       );
+
+      if (!mounted) return;
 
       setState(() {
         allProjects.add(savedProject);
@@ -345,6 +434,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   }
 
   void showMessage(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
@@ -445,6 +536,14 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
           }
 
           final project = workspaceProjects.first;
+          final workspace = selectedWorkspace;
+          if (workspace != null) {
+            final canOpenAnalytics = await ensureWorkspaceFeature(
+              workspace,
+              (subscription) => subscription.plan.allowAnalytics,
+            );
+            if (!canOpenAnalytics || !mounted) return;
+          }
           final tasks = await loadProjectTasks(project.id);
           if (!context.mounted) return;
 
@@ -539,8 +638,32 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
                     ),
                   );
                 },
+                onChatTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ChatListScreen(currentUser: widget.user),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 18),
+
+              if (selectedWorkspace != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: WorkspacePlanStatusCard(
+                    user: widget.user,
+                    workspace: selectedWorkspace,
+                    projectCount: selectedWorkspaceProjectTotal,
+                    memberCount: selectedWorkspace.memberCount,
+                    taskCount: getWorkspaceTaskCount(selectedWorkspace.id),
+                    onUpgradeTap: () =>
+                        openPricingPlanScreen(selectedWorkspace),
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
 
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -644,6 +767,9 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
                         workspace: workspace,
                         isSelected: isSelected,
                         projectCount: getWorkspaceProjectCount(workspace.id),
+                        onEdit: RolePermissions.canCreateWorkspace(widget.user)
+                            ? () => openEditWorkspaceScreen(workspace)
+                            : null,
                       ),
                     );
                   },
@@ -762,11 +888,13 @@ class _Header extends StatelessWidget {
   final MockUser user;
   final VoidCallback onMyTasksTap;
   final VoidCallback onNotificationsTap;
+  final VoidCallback onChatTap;
 
   const _Header({
     required this.user,
     required this.onMyTasksTap,
     required this.onNotificationsTap,
+    required this.onChatTap,
   });
 
   @override
@@ -825,6 +953,12 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           _HeaderIcon(
+            icon: Icons.chat_bubble_outline_rounded,
+            badgeText: '',
+            onTap: onChatTap,
+          ),
+          const SizedBox(width: 10),
+          _HeaderIcon(
             icon: Icons.notifications_none_rounded,
             badgeText: '3',
             onTap: onNotificationsTap,
@@ -864,25 +998,26 @@ class _HeaderIcon extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 24),
           ),
         ),
-        Positioned(
-          top: -5,
-          right: -5,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF97316),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              badgeText,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
+        if (badgeText.isNotEmpty)
+          Positioned(
+            top: -5,
+            right: -5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF97316),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                badgeText,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -1049,11 +1184,13 @@ class _WorkspaceCard extends StatelessWidget {
   final MockWorkspace workspace;
   final bool isSelected;
   final int projectCount;
+  final VoidCallback? onEdit;
 
   const _WorkspaceCard({
     required this.workspace,
     required this.isSelected,
     required this.projectCount,
+    this.onEdit,
   });
 
   @override
@@ -1147,13 +1284,25 @@ class _WorkspaceCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            isSelected
-                ? Icons.check_circle_rounded
-                : Icons.chevron_right_rounded,
-            color: isSelected
-                ? const Color(0xFF7C3AED)
-                : const Color(0xFF9CA3AF),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onEdit != null)
+                IconButton(
+                  tooltip: 'Chỉnh sửa workspace',
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_rounded),
+                  color: const Color(0xFF7C3AED),
+                ),
+              Icon(
+                isSelected
+                    ? Icons.check_circle_rounded
+                    : Icons.chevron_right_rounded,
+                color: isSelected
+                    ? const Color(0xFF7C3AED)
+                    : const Color(0xFF9CA3AF),
+              ),
+            ],
           ),
         ],
       ),

@@ -3,6 +3,9 @@ USE productivity_management;
 SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE registration_verifications;
 TRUNCATE TABLE activity_logs;
+TRUNCATE TABLE chat_messages;
+TRUNCATE TABLE chat_conversation_members;
+TRUNCATE TABLE chat_conversations;
 TRUNCATE TABLE notifications;
 TRUNCATE TABLE comments;
 TRUNCATE TABLE requirement_approval_requests;
@@ -13,8 +16,12 @@ TRUNCATE TABLE tasks;
 TRUNCATE TABLE task_lists;
 TRUNCATE TABLE project_members;
 TRUNCATE TABLE projects;
+TRUNCATE TABLE invoices;
+TRUNCATE TABLE payment_orders;
+TRUNCATE TABLE workspace_subscriptions;
 TRUNCATE TABLE workspace_members;
 TRUNCATE TABLE workspaces;
+TRUNCATE TABLE subscription_plans;
 TRUNCATE TABLE users;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -28,12 +35,32 @@ VALUES
   ('u005', 'lethic@company.com', 'scrypt$dacc6c1930700359280dbec51cbdacfc$bbefba6cad0936c18811fd31673819af2cdf7dc77400710fe808f8d6918dfe5690f6bbf7750c9fa2ca6053d2c06a64360dfcfa46de273d6182b6b3bc982e527d', 'Lê Thị C', 'Member', 'LC', TRUE, TRUE, FALSE, FALSE, '2026-06-01 08:40:00'),
   ('u006', 'hani@company.com', 'scrypt$29a9b1c43c0636d233b4a081fec3275d$7b6279301042ee159b57d6ae5a345b4c1bc2344ba8d32fd2bd54b19534b11c261f15227bcb437dc2e0695f2245ae9367cdc5abf64661741142281c86774ce29d', 'Hà Nhi', 'Member', 'HN', TRUE, TRUE, FALSE, FALSE, '2026-06-01 08:50:00');
 
+INSERT INTO subscription_plans
+  (id, name, description, price, billing_cycle, max_projects, max_members, max_tasks,
+   allow_analytics, allow_wip_limit, allow_requirement_approval, allow_attachment, is_active)
+VALUES
+  ('plan_free', 'Free', 'DÃ nh cho workspace nhá» má»›i báº¯t Ä‘áº§u.', 0, 'MONTHLY', 2, 5, 50,
+   FALSE, FALSE, FALSE, FALSE, TRUE),
+  ('plan_pro', 'Pro', 'Má»Ÿ khá»óa analytics vÃ  attachment cho team nhá».', 99000, 'MONTHLY', 10, 15, 500,
+   TRUE, FALSE, FALSE, TRUE, TRUE),
+  ('plan_team', 'Team', 'KhuyÃªn dÃ¹ng cho nhÃ³m sáº£n pháº©m cáº§n WIP vÃ  duyá»‡t requirement.', 199000, 'MONTHLY', 30, 50, 3000,
+   TRUE, TRUE, TRUE, TRUE, TRUE),
+  ('plan_business', 'Business', 'GÃ³i cao cáº¥p cho nhiá»u workspace vÃ  quy mÃ´ lá»›n.', 399000, 'MONTHLY', 100, 200, 10000,
+   TRUE, TRUE, TRUE, TRUE, TRUE);
+
 INSERT INTO workspaces
   (id, name, description, owner_id, icon_text, created_at)
 VALUES
   ('ws001', 'Phát triển Sản phẩm', 'Không gian dành cho team sản phẩm và kỹ thuật', 'u002', 'SP', '2026-06-02 08:30:00'),
   ('ws002', 'Marketing & Truyền thông', 'Quản lý campaign, content và truyền thông', 'u002', 'MK', '2026-06-03 09:00:00'),
   ('ws003', 'Vận hành Nội bộ', 'Theo dõi các task vận hành công ty', 'u001', 'VH', '2026-06-04 09:30:00');
+
+INSERT INTO workspace_subscriptions
+  (id, workspace_id, plan_id, status, start_date, end_date)
+VALUES
+  ('sub_ws001', 'ws001', 'plan_free', 'ACTIVE', '2026-06-02 08:30:00', '2026-07-02 08:30:00'),
+  ('sub_ws002', 'ws002', 'plan_free', 'ACTIVE', '2026-06-03 09:00:00', '2026-07-03 09:00:00'),
+  ('sub_ws003', 'ws003', 'plan_free', 'ACTIVE', '2026-06-04 09:30:00', '2026-07-04 09:30:00');
 
 INSERT INTO workspace_members (workspace_id, user_id, member_role)
 VALUES
@@ -43,6 +70,27 @@ VALUES
   ('ws002', 'u005', 'Member'),
   ('ws003', 'u001', 'Owner'), ('ws003', 'u002', 'Manager'), ('ws003', 'u003', 'Member'),
   ('ws003', 'u004', 'Member');
+
+INSERT INTO chat_conversations
+  (id, workspace_id, type, title, created_by, last_message_at, created_at)
+VALUES
+  ('chat_ws001_team', 'ws001', 'GROUP', 'Team Mobile App', 'u002', '2026-06-11 15:35:00', '2026-06-11 15:00:00'),
+  ('chat_u002_u003', 'ws001', 'DIRECT', NULL, 'u002', '2026-06-11 15:45:00', '2026-06-11 15:10:00');
+
+INSERT INTO chat_conversation_members (conversation_id, user_id, member_role, last_read_at)
+VALUES
+  ('chat_ws001_team', 'u002', 'Owner', '2026-06-11 15:35:00'),
+  ('chat_ws001_team', 'u003', 'Member', '2026-06-11 15:20:00'),
+  ('chat_ws001_team', 'u004', 'Member', '2026-06-11 15:20:00'),
+  ('chat_ws001_team', 'u005', 'Member', '2026-06-11 15:20:00'),
+  ('chat_u002_u003', 'u002', 'Owner', '2026-06-11 15:45:00'),
+  ('chat_u002_u003', 'u003', 'Member', '2026-06-11 15:30:00');
+
+INSERT INTO chat_messages (id, conversation_id, sender_id, content, created_at)
+VALUES
+  ('msg001', 'chat_ws001_team', 'u002', 'Chiá»u nay team chÃ´t flow demo workspace, board vÃ  billing nhÃ©.', '2026-06-11 15:20:00'),
+  ('msg002', 'chat_ws001_team', 'u005', 'Em Ä‘ang rà láº¡i checklist vÃ  notification deadline.', '2026-06-11 15:35:00'),
+  ('msg003', 'chat_u002_u003', 'u002', 'A kiá»ƒm tra giÃºp anh task dashboard trÆ°á»›c khi demo.', '2026-06-11 15:45:00');
 
 INSERT INTO projects
   (id, workspace_id, name, description, code, deadline, status, created_at)

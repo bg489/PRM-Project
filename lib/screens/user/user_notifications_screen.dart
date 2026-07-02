@@ -8,10 +8,7 @@ import '../task/task_detail_screen.dart';
 class UserNotificationsScreen extends StatefulWidget {
   final MockUser user;
 
-  const UserNotificationsScreen({
-    super.key,
-    required this.user,
-  });
+  const UserNotificationsScreen({super.key, required this.user});
 
   @override
   State<UserNotificationsScreen> createState() =>
@@ -43,7 +40,9 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       if (!mounted) return;
       setState(() {
         notifications = mockUserNotifications
-            .where((notification) => notification.targetUserId == widget.user.id)
+            .where(
+              (notification) => notification.targetUserId == widget.user.id,
+            )
             .toList();
         isLoading = false;
       });
@@ -75,8 +74,9 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
   }
 
   Future<void> markAllAsRead() async {
-    final unreadNotifications =
-        notifications.where((notification) => !notification.isRead).toList();
+    final unreadNotifications = notifications
+        .where((notification) => !notification.isRead)
+        .toList();
     setState(() {
       notifications = notifications.map((item) {
         return item.copyWith(isRead: true);
@@ -117,10 +117,8 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => TaskDetailScreen(
-            task: detail.task,
-            currentUser: widget.user,
-          ),
+          builder: (_) =>
+              TaskDetailScreen(task: detail.task, currentUser: widget.user),
         ),
       );
     } catch (error) {
@@ -178,10 +176,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -292,10 +287,7 @@ class _FilterChips extends StatelessWidget {
   final String selectedFilter;
   final ValueChanged<String> onChanged;
 
-  const _FilterChips({
-    required this.selectedFilter,
-    required this.onChanged,
-  });
+  const _FilterChips({required this.selectedFilter, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {

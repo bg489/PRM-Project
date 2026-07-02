@@ -31,7 +31,9 @@ class _AdminApprovalProjectSelectionScreenState
   }
 
   int get waitingTotal {
-    return approvalRequests.where((request) => request.status == 'WAITING').length;
+    return approvalRequests
+        .where((request) => request.status == 'WAITING')
+        .length;
   }
 
   @override
@@ -63,7 +65,8 @@ class _AdminApprovalProjectSelectionScreenState
         workspaces = List.from(mockWorkspaces);
         projects = List.from(mockProjects);
         approvalRequests = List.from(mockApprovalRequests);
-        errorMessage = 'Chưa kết nối được backend, đang hiển thị yêu cầu dự phòng.';
+        errorMessage =
+            'Chưa kết nối được backend, đang hiển thị yêu cầu dự phòng.';
         isLoading = false;
       });
     }
@@ -79,8 +82,10 @@ class _AdminApprovalProjectSelectionScreenState
 
   int getPendingApprovalCount(String projectId) {
     return approvalRequests
-        .where((request) =>
-            request.projectId == projectId && request.status == 'WAITING')
+        .where(
+          (request) =>
+              request.projectId == projectId && request.status == 'WAITING',
+        )
         .length;
   }
 
@@ -104,8 +109,8 @@ class _AdminApprovalProjectSelectionScreenState
     final workspaceList = workspaceById.values.toList();
 
     final safeWorkspaceFilter =
-    selectedWorkspaceFilter == 'all' ||
-        workspaceById.containsKey(selectedWorkspaceFilter)
+        selectedWorkspaceFilter == 'all' ||
+            workspaceById.containsKey(selectedWorkspaceFilter)
         ? selectedWorkspaceFilter
         : 'all';
 
@@ -205,12 +210,16 @@ class _AdminApprovalProjectSelectionScreenState
                       )
                     else
                       ...visibleProjects.map((project) {
-                        final pendingCount = getPendingApprovalCount(project.id);
+                        final pendingCount = getPendingApprovalCount(
+                          project.id,
+                        );
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _ApprovalProjectCard(
                             project: project,
-                            workspaceName: getWorkspaceName(project.workspaceId),
+                            workspaceName: getWorkspaceName(
+                              project.workspaceId,
+                            ),
                             pendingCount: pendingCount,
                             onTap: () => openApprovalScreen(project),
                           ),

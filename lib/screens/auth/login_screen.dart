@@ -42,10 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final user = await AppDataService.login(
-        email: email,
-        password: password,
-      );
+      final user = await AppDataService.login(email: email, password: password);
 
       if (!mounted) return;
 
@@ -56,18 +53,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (user.role == 'Admin') {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => AdminDashboardScreen(admin: user),
-          ),
+          MaterialPageRoute(builder: (_) => AdminDashboardScreen(admin: user)),
         );
         return;
       }
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => WorkspaceDashboardScreen(user: user),
-        ),
+        MaterialPageRoute(builder: (_) => WorkspaceDashboardScreen(user: user)),
       );
     } catch (_) {
       if (!mounted) return;
@@ -82,10 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -111,10 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 72,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF2563EB),
-                        Color(0xFF9333EA),
-                      ],
+                      colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
                     ),
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
@@ -143,10 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 6),
                 const Text(
                   'Quản lý công việc hiệu quả',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Color(0xFF6B7280),
-                  ),
+                  style: TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
                 ),
                 const SizedBox(height: 36),
 
@@ -251,9 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const Text(
                             'Ghi nhớ đăng nhập',
-                            style: TextStyle(
-                              color: Color(0xFF4B5563),
-                            ),
+                            style: TextStyle(color: Color(0xFF4B5563)),
                           ),
                           const Spacer(),
                           TextButton(
@@ -279,31 +261,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Ink(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFF2563EB),
-                                  Color(0xFF9333EA),
-                                ],
+                                colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
                               ),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Center(
                               child: isLoading
                                   ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
                                   : const Text(
-                                'Đăng nhập',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                                      'Đăng nhập',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
@@ -314,13 +293,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: isLoading
                               ? null
                               : () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const RegisterScreen(),
-                              ),
-                            );
-                          },
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterScreen(),
+                                    ),
+                                  );
+                                },
                           child: const Text('Chưa có tài khoản? Đăng ký'),
                         ),
                       ),
@@ -331,12 +310,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 28),
                 const Text(
                   '© 2026 Productivity Manager',
-                  style: TextStyle(
-                    color: Color(0xFF9CA3AF),
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
                 ),
-
               ],
             ),
           ),
@@ -345,6 +320,3 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-
-
-

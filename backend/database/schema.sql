@@ -50,6 +50,83 @@ CREATE TABLE IF NOT EXISTS workspaces (
     ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS subscription_plans (
+  id VARCHAR(36) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  description TEXT NULL,
+  price DECIMAL(12,2) NOT NULL DEFAULT 0,
+  billing_cycle ENUM('MONTHLY', 'YEARLY') NOT NULL DEFAULT 'MONTHLY',
+  max_projects INT NOT NULL DEFAULT 0,
+  max_members INT NOT NULL DEFAULT 0,
+  max_tasks INT NOT NULL DEFAULT 0,
+  allow_analytics BOOLEAN NOT NULL DEFAULT FALSE,
+  allow_wip_limit BOOLEAN NOT NULL DEFAULT FALSE,
+  allow_requirement_approval BOOLEAN NOT NULL DEFAULT FALSE,
+  allow_attachment BOOLEAN NOT NULL DEFAULT FALSE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS workspace_subscriptions (
+  id VARCHAR(36) PRIMARY KEY,
+  workspace_id VARCHAR(36) NOT NULL UNIQUE,
+  plan_id VARCHAR(36) NOT NULL,
+  status ENUM('ACTIVE', 'EXPIRED', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+  start_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  end_date TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_workspace_subscriptions_workspace
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_workspace_subscriptions_plan
+    FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  workspace_id VARCHAR(36) NOT NULL,
+  plan_id VARCHAR(36) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  payment_method ENUM('VNPAY') NOT NULL DEFAULT 'VNPAY',
+  payment_status ENUM('PENDING', 'SUCCESS', 'FAILED') NOT NULL DEFAULT 'PENDING',
+  transaction_code VARCHAR(100) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_payment_orders_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_payment_orders_workspace
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_payment_orders_plan
+    FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id VARCHAR(36) PRIMARY KEY,
+  payment_order_id VARCHAR(36) NOT NULL,
+  workspace_id VARCHAR(36) NOT NULL,
+  user_id VARCHAR(36) NOT NULL,
+  invoice_code VARCHAR(100) NOT NULL UNIQUE,
+  amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  issued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_invoices_payment_order
+    FOREIGN KEY (payment_order_id) REFERENCES payment_orders(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_invoices_workspace
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_invoices_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS workspace_members (
   workspace_id VARCHAR(36) NOT NULL,
   user_id VARCHAR(36) NOT NULL,
@@ -247,6 +324,52 @@ CREATE TABLE IF NOT EXISTS notifications (
     ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS chat_conversations (
+  id VARCHAR(36) PRIMARY KEY,
+  workspace_id VARCHAR(36) NULL,
+  type ENUM('DIRECT', 'GROUP') NOT NULL DEFAULT 'DIRECT',
+  title VARCHAR(191) NULL,
+  created_by VARCHAR(36) NOT NULL,
+  last_message_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chat_conversations_workspace
+    FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
+    ON DELETE SET NULL,
+  CONSTRAINT fk_chat_conversations_created_by
+    FOREIGN KEY (created_by) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS chat_conversation_members (
+  conversation_id VARCHAR(36) NOT NULL,
+  user_id VARCHAR(36) NOT NULL,
+  member_role ENUM('Owner', 'Member') NOT NULL DEFAULT 'Member',
+  last_read_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (conversation_id, user_id),
+  CONSTRAINT fk_chat_members_conversation
+    FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_chat_members_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id VARCHAR(36) PRIMARY KEY,
+  conversation_id VARCHAR(36) NOT NULL,
+  sender_id VARCHAR(36) NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chat_messages_conversation
+    FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_chat_messages_sender
+    FOREIGN KEY (sender_id) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS activity_logs (
   id VARCHAR(36) PRIMARY KEY,
   workspace_id VARCHAR(36) NULL,
@@ -267,4 +390,11 @@ CREATE INDEX idx_projects_workspace ON projects(workspace_id);
 CREATE INDEX idx_tasks_project ON tasks(project_id);
 CREATE INDEX idx_tasks_assignee ON tasks(assignee_id);
 CREATE INDEX idx_notifications_target ON notifications(target_user_id, is_read);
+CREATE INDEX idx_chat_conversations_workspace ON chat_conversations(workspace_id, last_message_at);
+CREATE INDEX idx_chat_members_user ON chat_conversation_members(user_id, conversation_id);
+CREATE INDEX idx_chat_messages_conversation ON chat_messages(conversation_id, created_at);
 CREATE INDEX idx_activity_workspace ON activity_logs(workspace_id, created_at);
+CREATE INDEX idx_workspace_subscriptions_plan ON workspace_subscriptions(plan_id, status);
+CREATE INDEX idx_payment_orders_user ON payment_orders(user_id, payment_status);
+CREATE INDEX idx_payment_orders_workspace ON payment_orders(workspace_id, created_at);
+CREATE INDEX idx_invoices_user ON invoices(user_id, issued_at);

@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_tasks.dart';
 import '../../services/app_data_service.dart';
+import '../../utils/app_notification_service.dart';
 
 class CreateEditTaskScreen extends StatefulWidget {
   final String projectId;
   final MockTask? existingTask;
+  final MockUser? currentUser;
 
   const CreateEditTaskScreen({
     super.key,
     required this.projectId,
     this.existingTask,
+    this.currentUser,
   });
 
   @override
@@ -77,9 +80,9 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
           final currentUser = selectedAssigneeId == null
               ? assignees.first
               : assignees.firstWhere(
-                (user) => user.id == selectedAssigneeId,
-            orElse: () => assignees.first,
-          );
+                  (user) => user.id == selectedAssigneeId,
+                  orElse: () => assignees.first,
+                );
 
           selectedAssigneeId = currentUser.id;
           selectedAssignee = currentUser.fullName;
@@ -154,6 +157,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     );
 
     if (pickedDate == null) return;
+    if (!mounted) return;
 
     setState(() {
       selectedDate = pickedDate;
@@ -179,8 +183,9 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     });
 
     try {
-      final normalizedDescription =
-          description.isEmpty ? 'Chưa có mô tả cho công việc này.' : description;
+      final normalizedDescription = description.isEmpty
+          ? 'Chưa có mô tả cho công việc này.'
+          : description;
 
       final savedTask = isEditMode
           ? await AppDataService.updateTask(
@@ -198,23 +203,35 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                 status: widget.existingTask!.status,
                 dueDate: formatDate(selectedDate),
                 checklistDone: widget.existingTask!.checklistDone,
-                checklistTotal:
-                    checklistItems.isEmpty ? 1 : checklistItems.length,
+                checklistTotal: checklistItems.isEmpty
+                    ? 1
+                    : checklistItems.length,
                 commentCount: widget.existingTask!.commentCount,
               ),
             )
           : await AppDataService.createTask(
-            projectId: widget.projectId,
-            title: title,
-            description: normalizedDescription,
-            assigneeId: selectedAssigneeId!,
-            assigneeName: selectedAssignee,
-            priority: selectedPriority,
-            dueDate: formatDate(selectedDate),
-            checklistItems: checklistItems,
-            requirements: requirements,
+              projectId: widget.projectId,
+              title: title,
+              description: normalizedDescription,
+              assigneeId: selectedAssigneeId!,
+              assigneeName: selectedAssignee,
+              priority: selectedPriority,
+              dueDate: formatDate(selectedDate),
+              checklistItems: checklistItems,
+              requirements: requirements,
             );
 
+      if (!mounted) return;
+      try {
+        await AppNotificationService.scheduleTaskDeadlineReminder(savedTask);
+        if (savedTask.assigneeId == widget.currentUser?.id) {
+          if (isEditMode) {
+            await AppNotificationService.showTaskUpdated(savedTask);
+          } else {
+            await AppNotificationService.showTaskAssigned(task: savedTask);
+          }
+        }
+      } catch (_) {}
       if (!mounted) return;
       Navigator.pop(context, savedTask);
     } catch (error) {
@@ -234,10 +251,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -285,31 +299,33 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                   isLoadingUsers
                       ? const LinearProgressIndicator()
                       : DropdownButtonFormField<String>(
-                    value: selectedAssigneeId,
-                    decoration: _inputDecoration(
-                      label: 'Người xử lý',
-                      icon: Icons.person_outline_rounded,
-                    ),
-                    items: assignees.map((user) {
-                      return DropdownMenuItem(
-                        value: user.id,
-                        child: Text('${user.fullName} (${user.avatarText})'),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
+                          value: selectedAssigneeId,
+                          decoration: _inputDecoration(
+                            label: 'Người xử lý',
+                            icon: Icons.person_outline_rounded,
+                          ),
+                          items: assignees.map((user) {
+                            return DropdownMenuItem(
+                              value: user.id,
+                              child: Text(
+                                '${user.fullName} (${user.avatarText})',
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value == null) return;
 
-                      final assignee = assignees.firstWhere(
-                            (user) => user.id == value,
-                      );
+                            final assignee = assignees.firstWhere(
+                              (user) => user.id == value,
+                            );
 
-                      setState(() {
-                        selectedAssigneeId = assignee.id;
-                        selectedAssignee = assignee.fullName;
-                        selectedAssigneeAvatar = assignee.avatarText;
-                      });
-                    },
-                  ),
+                            setState(() {
+                              selectedAssigneeId = assignee.id;
+                              selectedAssignee = assignee.fullName;
+                              selectedAssigneeAvatar = assignee.avatarText;
+                            });
+                          },
+                        ),
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     value: selectedPriority,
@@ -392,12 +408,9 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               isSaving
                   ? 'Đang lưu...'
                   : isEditMode
-                      ? 'Lưu chỉnh sửa'
-                      : 'Tạo mới công việc',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
+                  ? 'Lưu chỉnh sửa'
+                  : 'Tạo mới công việc',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
           ),
         ),
@@ -437,10 +450,7 @@ class _SectionCard extends StatelessWidget {
   final String title;
   final Widget child;
 
-  const _SectionCard({
-    required this.title,
-    required this.child,
-  });
+  const _SectionCard({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -536,10 +546,7 @@ class _EditableListSection extends StatelessWidget {
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  radius: 14,
-                  child: Text('${index + 1}'),
-                ),
+                leading: CircleAvatar(radius: 14, child: Text('${index + 1}')),
                 title: Text(items[index]),
                 trailing: IconButton(
                   onPressed: () => onRemove(index),
@@ -551,14 +558,4 @@ class _EditableListSection extends StatelessWidget {
       ),
     );
   }
-}
-
-class _AssigneeOption {
-  final String name;
-  final String avatar;
-
-  _AssigneeOption({
-    required this.name,
-    required this.avatar,
-  });
 }

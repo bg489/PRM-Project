@@ -11,10 +11,7 @@ import 'avatar_crop_screen.dart';
 class EditProfileScreen extends StatefulWidget {
   final MockUser user;
 
-  const EditProfileScreen({
-    super.key,
-    required this.user,
-  });
+  const EditProfileScreen({super.key, required this.user});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -30,17 +27,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
 
-    fullNameController = TextEditingController(
-      text: widget.user.fullName,
-    );
+    fullNameController = TextEditingController(text: widget.user.fullName);
 
-    avatarTextController = TextEditingController(
-      text: widget.user.avatarText,
-    );
+    avatarTextController = TextEditingController(text: widget.user.avatarText);
 
     avatarImageBytes = widget.user.avatarImageBytes;
-
-
   }
 
   Future<void> pickAndCropAvatar() async {
@@ -64,9 +55,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final croppedBytes = await Navigator.push<Uint8List>(
       context,
       MaterialPageRoute(
-        builder: (_) => AvatarCropScreen(
-          imageBytes: imageBytes,
-        ),
+        builder: (_) => AvatarCropScreen(imageBytes: imageBytes),
       ),
     );
 
@@ -102,7 +91,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final updatedUser = widget.user.copyWith(
       fullName: fullName,
-      avatarText: avatarText.length > 2 ? avatarText.substring(0, 2) : avatarText,
+      avatarText: avatarText.length > 2
+          ? avatarText.substring(0, 2)
+          : avatarText,
       avatarImageBytes: avatarImageBytes,
     );
 
@@ -128,10 +119,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -150,9 +138,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(
-              onBack: () => Navigator.pop(context),
-            ),
+            _Header(onBack: () => Navigator.pop(context)),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
@@ -329,9 +315,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 class _Header extends StatelessWidget {
   final VoidCallback onBack;
 
-  const _Header({
-    required this.onBack,
-  });
+  const _Header({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -339,10 +323,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -386,10 +367,7 @@ class _Header extends StatelessWidget {
               color: Colors.white.withOpacity(0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.edit_rounded,
-              color: Colors.white,
-            ),
+            child: const Icon(Icons.edit_rounded, color: Colors.white),
           ),
         ],
       ),
@@ -421,10 +399,7 @@ class _ProfilePreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
@@ -448,13 +423,13 @@ class _ProfilePreviewCard extends StatelessWidget {
                     : MemoryImage(avatarImageBytes!),
                 child: avatarImageBytes == null
                     ? Text(
-                  avatarText,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                )
+                        avatarText,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      )
                     : null,
               ),
               Positioned(
@@ -514,10 +489,7 @@ class _ProfilePreviewCard extends StatelessWidget {
           const SizedBox(height: 10),
 
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 7,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: Colors.white.withOpacity(0.16),
               borderRadius: BorderRadius.circular(999),
@@ -543,15 +515,11 @@ class _ProfilePreviewCard extends StatelessWidget {
               label: const Text('Chọn ảnh từ máy'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
-                side: BorderSide(
-                  color: Colors.white.withOpacity(0.6),
-                ),
+                side: BorderSide(color: Colors.white.withOpacity(0.6)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
-                textStyle: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.w900),
               ),
             ),
           ),
@@ -592,10 +560,7 @@ class _FormCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                color: const Color(0xFF7C3AED),
-              ),
+              Icon(icon, color: const Color(0xFF7C3AED)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -621,10 +586,7 @@ class _FieldLabel extends StatelessWidget {
   final String label;
   final bool requiredField;
 
-  const _FieldLabel({
-    required this.label,
-    this.requiredField = false,
-  });
+  const _FieldLabel({required this.label, this.requiredField = false});
 
   @override
   Widget build(BuildContext context) {

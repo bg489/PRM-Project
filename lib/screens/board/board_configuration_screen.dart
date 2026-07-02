@@ -49,7 +49,9 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
     });
 
     try {
-      final loadedLists = await AppDataService.fetchTaskLists(widget.project.id);
+      final loadedLists = await AppDataService.fetchTaskLists(
+        widget.project.id,
+      );
       if (!mounted) return;
       setState(() {
         columns = loadedLists.map(_fromTaskList).toList();
@@ -64,12 +66,14 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
             name: entry.value,
             position: entry.key + 1,
             wipLimit: _defaultLimitByColumn(entry.value),
-            wipEnabled: entry.value == kanbanColumns[1] ||
+            wipEnabled:
+                entry.value == kanbanColumns[1] ||
                 entry.value == kanbanColumns[2],
             currentCount: _taskCount(entry.value),
           );
         }).toList();
-        errorMessage = 'Chưa kết nối được backend, đang hiển thị cấu hình dự phòng.';
+        errorMessage =
+            'Chưa kết nối được backend, đang hiển thị cấu hình dự phòng.';
         isLoading = false;
       });
     }
@@ -104,7 +108,9 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           title: const Text('Thêm cột mới'),
           content: TextField(
             controller: controller,
@@ -159,7 +165,9 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           title: const Text('Đổi tên cột'),
           content: TextField(
             controller: controller,
@@ -226,7 +234,9 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           title: const Text('Xóa cột'),
           content: Text('Bạn có chắc muốn xóa cột "${column.name}" không?'),
           actions: [
@@ -425,16 +435,18 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                                 index: index,
                                 onToggleWip: (value) {
                                   setState(() {
-                                    columns[index] =
-                                        columns[index].copyWith(wipEnabled: value);
+                                    columns[index] = columns[index].copyWith(
+                                      wipEnabled: value,
+                                    );
                                   });
                                 },
                                 onLimitChanged: (value) {
                                   final parsed = int.tryParse(value);
                                   if (parsed == null || parsed < 1) return;
                                   setState(() {
-                                    columns[index] =
-                                        columns[index].copyWith(wipLimit: parsed);
+                                    columns[index] = columns[index].copyWith(
+                                      wipLimit: parsed,
+                                    );
                                   });
                                 },
                                 onRename: () => renameColumn(index),
@@ -505,7 +517,8 @@ class _ColumnSettingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isExceeded = column.wipEnabled && column.currentCount > column.wipLimit;
+    final isExceeded =
+        column.wipEnabled && column.currentCount > column.wipLimit;
     final color = _columnColor(index);
 
     return Padding(

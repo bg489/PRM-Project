@@ -32,11 +32,11 @@ class MockUser {
       id: json['id']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       password: json['password']?.toString() ?? '',
-      fullName: json['fullName']?.toString() ??
-          json['full_name']?.toString() ??
-          '',
+      fullName:
+          json['fullName']?.toString() ?? json['full_name']?.toString() ?? '',
       role: json['role']?.toString() ?? 'Member',
-      avatarText: json['avatarText']?.toString() ??
+      avatarText:
+          json['avatarText']?.toString() ??
           json['avatar_text']?.toString() ??
           'NA',
       isActive: json['isActive'] != false && json['is_active'] != 0,

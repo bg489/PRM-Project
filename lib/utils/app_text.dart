@@ -21,7 +21,7 @@ class AppText {
     'notifications': 'Thông báo',
     'push_notifications': 'Thông báo đẩy',
     'push_notifications_desc':
-    'Nhận thông báo khi được giao việc hoặc có bình luận mới',
+        'Nhận thông báo khi được giao việc hoặc có bình luận mới',
     'dark_mode': 'Chế độ tối',
     'dark_mode_desc': 'Giao diện tối cho buổi tối',
     'account_settings': 'Cài đặt tài khoản',
@@ -55,7 +55,7 @@ class AppText {
     'notifications': 'Notifications',
     'push_notifications': 'Push notifications',
     'push_notifications_desc':
-    'Receive notifications when assigned tasks or new comments',
+        'Receive notifications when assigned tasks or new comments',
     'dark_mode': 'Dark mode',
     'dark_mode_desc': 'Dark interface for evening use',
     'account_settings': 'Account settings',

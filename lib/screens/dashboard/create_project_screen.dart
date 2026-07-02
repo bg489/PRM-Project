@@ -41,6 +41,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
       id: 'p${DateTime.now().millisecondsSinceEpoch}',
       workspaceId: widget.workspaceId,
       name: name,
+      description: description,
       code: code,
       deadline: formatDeadline(selectedDeadline),
       progress: 0,
@@ -62,6 +63,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     );
 
     if (pickedDate == null) return;
+    if (!mounted) return;
 
     setState(() {
       selectedDeadline = pickedDate;
@@ -76,10 +78,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -93,20 +92,20 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final previewName =
-    nameController.text.trim().isEmpty ? 'Dự án mới' : nameController.text.trim();
+    final previewName = nameController.text.trim().isEmpty
+        ? 'Dự án mới'
+        : nameController.text.trim();
 
-    final previewCode =
-    codeController.text.trim().isEmpty ? 'PRJ-001' : codeController.text.trim().toUpperCase();
+    final previewCode = codeController.text.trim().isEmpty
+        ? 'PRJ-001'
+        : codeController.text.trim().toUpperCase();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       body: SafeArea(
         child: Column(
           children: [
-            _Header(
-              onBack: () => Navigator.pop(context),
-            ),
+            _Header(onBack: () => Navigator.pop(context)),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
@@ -301,9 +300,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
 class _Header extends StatelessWidget {
   final VoidCallback onBack;
 
-  const _Header({
-    required this.onBack,
-  });
+  const _Header({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -311,10 +308,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -358,10 +352,7 @@ class _Header extends StatelessWidget {
               color: Colors.white.withOpacity(0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.folder_copy_rounded,
-              color: Colors.white,
-            ),
+            child: const Icon(Icons.folder_copy_rounded, color: Colors.white),
           ),
         ],
       ),
@@ -389,10 +380,7 @@ class _PreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
@@ -489,10 +477,7 @@ class _FormCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                color: const Color(0xFF7C3AED),
-              ),
+              Icon(icon, color: const Color(0xFF7C3AED)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -518,10 +503,7 @@ class _FieldLabel extends StatelessWidget {
   final String label;
   final bool requiredField;
 
-  const _FieldLabel({
-    required this.label,
-    this.requiredField = false,
-  });
+  const _FieldLabel({required this.label, this.requiredField = false});
 
   @override
   Widget build(BuildContext context) {
@@ -562,10 +544,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(
-          icon,
-          color: const Color(0xFF7C3AED),
-        ),
+        Icon(icon, color: const Color(0xFF7C3AED)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

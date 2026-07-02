@@ -13,7 +13,7 @@ class MockSecurityStorage {
   }) async {
     try {
       final user = mockUsers.firstWhere(
-            (item) => item.email.toLowerCase() == email.toLowerCase().trim(),
+        (item) => item.email.toLowerCase() == email.toLowerCase().trim(),
       );
 
       if (!user.isActive) return null;
@@ -36,9 +36,9 @@ class MockSecurityStorage {
   }
 
   static Future<bool> verifyPassword(
-      MockUser user,
-      String inputPassword,
-      ) async {
+    MockUser user,
+    String inputPassword,
+  ) async {
     final currentPassword = await getCurrentPassword(user);
     return currentPassword == inputPassword.trim();
   }

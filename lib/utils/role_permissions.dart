@@ -14,7 +14,7 @@ class RolePermissions {
   }
 
   static bool canCreateWorkspace(MockUser user) {
-    return isAdmin(user);
+    return isAdmin(user) || isManager(user);
   }
 
   static bool canCreateProject(MockUser user) {

@@ -274,10 +274,7 @@ class _AnalyticsHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -336,10 +333,7 @@ class _AnalyticsHeader extends StatelessWidget {
                   color: Colors.white.withOpacity(0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
-                  Icons.insights_rounded,
-                  color: Colors.white,
-                ),
+                child: const Icon(Icons.insights_rounded, color: Colors.white),
               ),
             ],
           ),
@@ -436,10 +430,7 @@ class _SummaryCard extends StatelessWidget {
               color: color.withOpacity(0.12),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(
-              icon,
-              color: color,
-            ),
+            child: Icon(icon, color: color),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -505,10 +496,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                color: const Color(0xFF7C3AED),
-              ),
+              Icon(icon, color: const Color(0xFF7C3AED)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -550,10 +538,7 @@ class _LegendRow extends StatelessWidget {
           Container(
             width: 11,
             height: 11,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -612,13 +597,7 @@ class _PieChartPainter extends CustomPainter {
         ..strokeWidth = 26
         ..strokeCap = StrokeCap.round;
 
-      canvas.drawArc(
-        rect.deflate(22),
-        startAngle,
-        sweepAngle,
-        false,
-        paint,
-      );
+      canvas.drawArc(rect.deflate(22), startAngle, sweepAngle, false, paint);
 
       startAngle += sweepAngle;
     }
@@ -637,10 +616,7 @@ class _WeeklyBarChart extends StatelessWidget {
   final List<int> values;
   final List<String> labels;
 
-  const _WeeklyBarChart({
-    required this.values,
-    required this.labels,
-  });
+  const _WeeklyBarChart({required this.values, required this.labels});
 
   @override
   Widget build(BuildContext context) {
@@ -675,10 +651,7 @@ class _WeeklyBarChart extends StatelessWidget {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF2563EB),
-                          Color(0xFF9333EA),
-                        ],
+                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                       ),
@@ -707,9 +680,7 @@ class _WeeklyBarChart extends StatelessWidget {
 class _MemberPerformanceCard extends StatelessWidget {
   final _MemberStat member;
 
-  const _MemberPerformanceCard({
-    required this.member,
-  });
+  const _MemberPerformanceCard({required this.member});
 
   @override
   Widget build(BuildContext context) {
@@ -722,9 +693,7 @@ class _MemberPerformanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-        ),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Row(
         children: [
@@ -884,11 +853,7 @@ class _AnalyticsBottomNavBar extends StatelessWidget {
         }
 
         if (index == 1) {
-          AppNavigation.goBoard(
-            context: context,
-            user: user,
-            project: project,
-          );
+          AppNavigation.goBoard(context: context, user: user, project: project);
         }
 
         if (index == 2) {
@@ -914,11 +879,31 @@ class _AnalyticsBottomNavBar extends StatelessWidget {
         }
       },
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Trang chủ'),
-        NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Bảng'),
-        NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month_rounded), label: 'Lịch'),
-        NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart_rounded), label: 'Phân tích'),
-        NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Cá nhân'),
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Trang chủ',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.grid_view_outlined),
+          selectedIcon: Icon(Icons.grid_view_rounded),
+          label: 'Bảng',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.calendar_month_outlined),
+          selectedIcon: Icon(Icons.calendar_month_rounded),
+          label: 'Lịch',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.bar_chart_outlined),
+          selectedIcon: Icon(Icons.bar_chart_rounded),
+          label: 'Phân tích',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline_rounded),
+          selectedIcon: Icon(Icons.person_rounded),
+          label: 'Cá nhân',
+        ),
       ],
     );
   }

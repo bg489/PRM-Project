@@ -3,17 +3,14 @@ import 'package:flutter/material.dart';
 import '../../data/mock_tasks.dart';
 import '../../data/mock_users.dart';
 import '../../services/app_data_service.dart';
+import '../../utils/app_notification_service.dart';
 import '../../utils/role_permissions.dart';
 
 class TaskDetailScreen extends StatefulWidget {
   final MockTask task;
   final MockUser? currentUser;
 
-  const TaskDetailScreen({
-    super.key,
-    required this.task,
-    this.currentUser,
-  });
+  const TaskDetailScreen({super.key, required this.task, this.currentUser});
 
   @override
   State<TaskDetailScreen> createState() => _TaskDetailScreenState();
@@ -57,6 +54,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         comments = detail.comments;
         isLoading = false;
       });
+      await AppNotificationService.scheduleTaskDeadlineReminder(detail.task);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -97,6 +95,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         id: item.id,
         isCompleted: updatedValue,
       );
+      if (widget.currentUser?.id == task.assigneeId) {
+        await AppNotificationService.showTaskUpdated(task);
+      }
     } catch (error) {
       showMessage('Không thể cập nhật checklist: $error');
       loadDetail();
@@ -119,6 +120,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         requirementId: requirement.id,
         status: 'APPROVED',
       );
+      if (widget.currentUser?.id == task.assigneeId) {
+        await AppNotificationService.showApprovalResult(
+          task: task,
+          approved: true,
+        );
+      }
       await loadDetail();
       showMessage('Đã phê duyệt yêu cầu');
     } catch (error) {
@@ -165,6 +172,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         status: 'REJECTED',
         rejectReason: reason,
       );
+      if (widget.currentUser?.id == task.assigneeId) {
+        await AppNotificationService.showApprovalResult(
+          task: task,
+          approved: false,
+        );
+      }
       await loadDetail();
       showMessage('Đã từ chối yêu cầu');
     } catch (error) {
@@ -188,6 +201,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         comments = [...comments, comment];
         commentController.clear();
       });
+      if (widget.currentUser?.id == task.assigneeId) {
+        await AppNotificationService.showCommentAdded(task);
+      }
     } catch (error) {
       showMessage('Không thể thêm bình luận: $error');
     }
@@ -195,10 +211,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -211,8 +224,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       );
     }
 
-    final checklistDone =
-        checklistItems.where((item) => item.isCompleted).length;
+    final checklistDone = checklistItems
+        .where((item) => item.isCompleted)
+        .length;
     final checklistProgress = checklistItems.isEmpty
         ? 0.0
         : checklistDone / checklistItems.length;
@@ -236,10 +250,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               icon: Icons.description_outlined,
               child: Text(
                 task.description,
-                style: const TextStyle(
-                  color: Color(0xFF4B5563),
-                  height: 1.45,
-                ),
+                style: const TextStyle(color: Color(0xFF4B5563), height: 1.45),
               ),
             ),
             const SizedBox(height: 16),
@@ -360,9 +371,15 @@ class _OverviewCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Badge(label: task.priority, color: _priorityColor(task.priority)),
+              _Badge(
+                label: task.priority,
+                color: _priorityColor(task.priority),
+              ),
               _Badge(label: task.status, color: const Color(0xFF7C3AED)),
-              _Badge(label: 'Hạn: ${task.dueDate}', color: const Color(0xFF2563EB)),
+              _Badge(
+                label: 'Hạn: ${task.dueDate}',
+                color: const Color(0xFF2563EB),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -399,10 +416,7 @@ class _Badge extends StatelessWidget {
   final String label;
   final Color color;
 
-  const _Badge({
-    required this.label,
-    required this.color,
-  });
+  const _Badge({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/billing_models.dart';
 import '../../data/mock_tasks.dart';
 import '../../data/mock_workspaces.dart';
 import '../task/task_detail_screen.dart';
@@ -10,6 +11,7 @@ import '../../utils/app_navigation.dart';
 import '../../utils/role_permissions.dart';
 import '../../utils/search_utils.dart';
 import '../../services/app_data_service.dart';
+import '../billing/pricing_plan_screen.dart';
 
 class ProjectBoardScreen extends StatefulWidget {
   final MockProject project;
@@ -87,6 +89,61 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
         isLoading = false;
       });
     }
+  }
+
+  Future<MockWorkspace?> loadProjectWorkspace() async {
+    try {
+      final workspaces = await AppDataService.fetchWorkspaces();
+      return workspaces.firstWhere(
+        (workspace) => workspace.id == widget.project.workspaceId,
+      );
+    } catch (_) {
+      try {
+        return mockWorkspaces.firstWhere(
+          (workspace) => workspace.id == widget.project.workspaceId,
+        );
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
+  Future<void> openUpgradeScreen() async {
+    final workspace = await loadProjectWorkspace();
+    if (!mounted || workspace == null) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PricingPlanScreen(user: widget.user, workspace: workspace),
+      ),
+    );
+  }
+
+  Future<bool> ensureProjectFeature(
+    bool Function(WorkspaceSubscription subscription) allowsFeature,
+  ) async {
+    try {
+      final subscription = await AppDataService.fetchWorkspaceSubscription(
+        widget.project.workspaceId,
+      );
+      if (allowsFeature(subscription)) return true;
+    } catch (_) {
+      return true;
+    }
+
+    if (!mounted) return false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Tính năng này không có trong gói hiện tại. Vui lòng nâng cấp gói Workspace.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    await openUpgradeScreen();
+    return false;
   }
 
   List<MockTask> get filteredTasks {
@@ -211,11 +268,14 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     final newTask = await Navigator.push<MockTask>(
       context,
       MaterialPageRoute(
-        builder: (_) => CreateEditTaskScreen(projectId: widget.project.id),
+        builder: (_) => CreateEditTaskScreen(
+          projectId: widget.project.id,
+          currentUser: widget.user,
+        ),
       ),
     );
 
-    if (newTask == null) return;
+    if (!mounted || newTask == null) return;
 
     setState(() {
       tasks = [newTask, ...tasks];
@@ -238,7 +298,12 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     );
   }
 
-  void openAnalyticsScreen() {
+  Future<void> openAnalyticsScreen() async {
+    final canOpen = await ensureProjectFeature(
+      (subscription) => subscription.plan.allowAnalytics,
+    );
+    if (!canOpen || !mounted) return;
+
     AppNavigation.goAnalytics(
       context: context,
       user: widget.user,
@@ -256,17 +321,31 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     );
   }
 
-  void openBoardConfigurationScreen() {
-    Navigator.push(
+  Future<void> openBoardConfigurationScreen() async {
+    final canOpen = await ensureProjectFeature(
+      (subscription) => subscription.plan.allowWipLimit,
+    );
+    if (!canOpen || !mounted) return;
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) =>
             BoardConfigurationScreen(project: widget.project, tasks: tasks),
       ),
-    ).then((_) => loadTasks());
+    );
+
+    if (!mounted) return;
+
+    await loadTasks();
   }
 
-  void openRequirementsApprovalScreen() {
+  Future<void> openRequirementsApprovalScreen() async {
+    final canOpen = await ensureProjectFeature(
+      (subscription) => subscription.plan.allowRequirementApproval,
+    );
+    if (!canOpen || !mounted) return;
+
     Navigator.push(
       context,
       MaterialPageRoute(

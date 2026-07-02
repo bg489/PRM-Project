@@ -16,10 +16,7 @@ import 'admin_workspace_management_screen.dart';
 class AdminDashboardScreen extends StatefulWidget {
   final MockUser admin;
 
-  const AdminDashboardScreen({
-    super.key,
-    required this.admin,
-  });
+  const AdminDashboardScreen({super.key, required this.admin});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -54,14 +51,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (!mounted) return;
       setState(() {
         summary = _fallbackSummary();
-        errorMessage = 'Chưa kết nối được backend, đang hiển thị dữ liệu dự phòng.';
+        errorMessage =
+            'Chưa kết nối được backend, đang hiển thị dữ liệu dự phòng.';
         isLoading = false;
       });
     }
   }
 
   AdminSummary _fallbackSummary() {
-    final completed = mockTasks.where((task) => task.status == kanbanColumns.last).length;
+    final completed = mockTasks
+        .where((task) => task.status == kanbanColumns.last)
+        .length;
     return AdminSummary(
       totalUsers: mockUsers.length,
       totalWorkspaces: mockWorkspaces.length,
@@ -174,7 +174,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             _AdminMenuTile(
                               icon: Icons.people_alt_outlined,
                               title: 'Quản lý người dùng',
-                              subtitle: 'Xem user, đổi role, khóa/mở khóa tài khoản',
+                              subtitle:
+                                  'Xem user, đổi role, khóa/mở khóa tài khoản',
                               color: const Color(0xFF2563EB),
                               onTap: () => Navigator.push(
                                 context,
@@ -194,7 +195,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AdminWorkspaceManagementScreen(),
+                                  builder: (_) =>
+                                      const AdminWorkspaceManagementScreen(),
                                 ),
                               ),
                             ),
@@ -207,7 +209,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AdminProjectManagementScreen(),
+                                  builder: (_) =>
+                                      const AdminProjectManagementScreen(),
                                 ),
                               ),
                             ),
@@ -215,12 +218,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             _AdminMenuTile(
                               icon: Icons.task_alt_outlined,
                               title: 'Quản lý Task',
-                              subtitle: 'Xem toàn bộ task, lọc và đổi trạng thái',
+                              subtitle:
+                                  'Xem toàn bộ task, lọc và đổi trạng thái',
                               color: const Color(0xFF2563EB),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AdminTaskManagementScreen(),
+                                  builder: (_) =>
+                                      const AdminTaskManagementScreen(),
                                 ),
                               ),
                             ),
@@ -233,7 +238,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AdminApprovalProjectSelectionScreen(),
+                                  builder: (_) =>
+                                      const AdminApprovalProjectSelectionScreen(),
                                 ),
                               ),
                             ),
@@ -246,7 +252,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AdminActivityLogScreen(),
+                                  builder: (_) =>
+                                      const AdminActivityLogScreen(),
                                 ),
                               ),
                             ),
@@ -267,7 +274,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -451,7 +460,10 @@ class _AdminMenuTile extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: Color(0xFF9CA3AF),
+      ),
       onTap: onTap,
     );
   }
