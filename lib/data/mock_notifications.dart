@@ -35,9 +35,7 @@ class MockUserNotification {
     );
   }
 
-  MockUserNotification copyWith({
-    bool? isRead,
-  }) {
+  MockUserNotification copyWith({bool? isRead}) {
     return MockUserNotification(
       id: id,
       targetUserId: targetUserId,
@@ -99,7 +97,8 @@ const List<MockUserNotification> mockUserNotifications = [
     id: 'noti004',
     targetUserId: 'u003',
     title: 'Yêu cầu đã được duyệt',
-    message: 'Requirement của bạn trong task “Hoàn thiện theme app” đã được Manager phê duyệt.',
+    message:
+        'Requirement của bạn trong task “Hoàn thiện theme app” đã được Manager phê duyệt.',
     type: 'APPROVAL_APPROVED',
     createdAt: 'Hôm qua, 15:30',
     isRead: true,
@@ -110,7 +109,8 @@ const List<MockUserNotification> mockUserNotifications = [
     id: 'noti005',
     targetUserId: 'u003',
     title: 'Yêu cầu bị từ chối',
-    message: 'Requirement trong task “Tối ưu task card component” bị từ chối. Vui lòng xem lý do và chỉnh sửa.',
+    message:
+        'Requirement trong task “Tối ưu task card component” bị từ chối. Vui lòng xem lý do và chỉnh sửa.',
     type: 'APPROVAL_REJECTED',
     createdAt: 'Hôm qua, 17:10',
     isRead: false,

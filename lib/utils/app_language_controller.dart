@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppLanguage {
-  vi,
-  en,
-}
+enum AppLanguage { vi, en }
 
 class AppLanguageController extends ChangeNotifier {
   static const String _languageKey = 'app_language_code';
@@ -44,10 +41,7 @@ class AppLanguageController extends ChangeNotifier {
     notifyListeners();
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _languageKey,
-      value == AppLanguage.en ? 'en' : 'vi',
-    );
+    await prefs.setString(_languageKey, value == AppLanguage.en ? 'en' : 'vi');
   }
 }
 

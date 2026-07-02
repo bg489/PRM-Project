@@ -39,9 +39,8 @@ class MockTask {
     return MockTask(
       id: json['id']?.toString() ?? '',
       listId: json['listId']?.toString(),
-      projectId: json['projectId']?.toString() ??
-          json['project_id']?.toString() ??
-          '',
+      projectId:
+          json['projectId']?.toString() ?? json['project_id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
       creatorId: json['creatorId']?.toString(),

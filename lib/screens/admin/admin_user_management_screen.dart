@@ -7,10 +7,7 @@ import 'admin_widgets.dart';
 class AdminUserManagementScreen extends StatefulWidget {
   final MockUser admin;
 
-  const AdminUserManagementScreen({
-    super.key,
-    required this.admin,
-  });
+  const AdminUserManagementScreen({super.key, required this.admin});
 
   @override
   State<AdminUserManagementScreen> createState() =>
@@ -49,7 +46,8 @@ class _AdminUserManagementScreenState extends State<AdminUserManagementScreen> {
       if (!mounted) return;
       setState(() {
         users = List.from(mockUsers);
-        errorMessage = 'Chưa kết nối được backend, đang hiển thị user dự phòng.';
+        errorMessage =
+            'Chưa kết nối được backend, đang hiển thị user dự phòng.';
         isLoading = false;
       });
     }

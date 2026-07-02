@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/auth/login_screen.dart';
 import 'utils/app_notification_service.dart';
+import 'utils/app_navigation.dart';
 import 'utils/app_theme_controller.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -18,8 +19,21 @@ Future<void> main() async {
   runApp(const ProductivityManagerApp());
 }
 
-class ProductivityManagerApp extends StatelessWidget {
+class ProductivityManagerApp extends StatefulWidget {
   const ProductivityManagerApp({super.key});
+
+  @override
+  State<ProductivityManagerApp> createState() => _ProductivityManagerAppState();
+}
+
+class _ProductivityManagerAppState extends State<ProductivityManagerApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppNotificationService.handlePendingLaunchPayload();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +41,9 @@ class ProductivityManagerApp extends StatelessWidget {
       animation: appThemeController,
       builder: (context, _) {
         return MaterialApp(
+          navigatorKey: appNavigatorKey,
           locale: appLanguageController.locale,
-          supportedLocales: const [
-            Locale('vi'),
-            Locale('en'),
-          ],
+          supportedLocales: const [Locale('vi'), Locale('en')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,

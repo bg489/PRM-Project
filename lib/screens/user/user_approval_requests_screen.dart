@@ -8,10 +8,7 @@ import '../task/task_detail_screen.dart';
 class UserApprovalRequestsScreen extends StatefulWidget {
   final MockUser user;
 
-  const UserApprovalRequestsScreen({
-    super.key,
-    required this.user,
-  });
+  const UserApprovalRequestsScreen({super.key, required this.user});
 
   @override
   State<UserApprovalRequestsScreen> createState() =>
@@ -64,10 +61,8 @@ class _UserApprovalRequestsScreenState
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => TaskDetailScreen(
-            task: detail.task,
-            currentUser: widget.user,
-          ),
+          builder: (_) =>
+              TaskDetailScreen(task: detail.task, currentUser: widget.user),
         ),
       );
     } catch (error) {
@@ -145,10 +140,7 @@ class _UserApprovalRequestsScreenState
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -258,10 +250,7 @@ class _Stat extends StatelessWidget {
   final String label;
   final int value;
 
-  const _Stat({
-    required this.label,
-    required this.value,
-  });
+  const _Stat({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -270,10 +259,7 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-            ),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           Text(label),
         ],
@@ -286,10 +272,7 @@ class _FilterChips extends StatelessWidget {
   final String selectedStatus;
   final ValueChanged<String> onChanged;
 
-  const _FilterChips({
-    required this.selectedStatus,
-    required this.onChanged,
-  });
+  const _FilterChips({required this.selectedStatus, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {

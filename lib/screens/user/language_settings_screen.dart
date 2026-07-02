@@ -54,7 +54,7 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
                           title: AppText.t('vietnamese'),
                           subtitle: AppText.t('vietnamese_desc'),
                           isSelected:
-                          appLanguageController.language == AppLanguage.vi,
+                              appLanguageController.language == AppLanguage.vi,
                           onTap: () => changeLanguage(AppLanguage.vi),
                         ),
                         const SizedBox(height: 14),
@@ -63,7 +63,7 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
                           title: AppText.t('english'),
                           subtitle: AppText.t('english_desc'),
                           isSelected:
-                          appLanguageController.language == AppLanguage.en,
+                              appLanguageController.language == AppLanguage.en,
                           onTap: () => changeLanguage(AppLanguage.en),
                         ),
                       ],
@@ -83,10 +83,7 @@ class _Header extends StatelessWidget {
   final String title;
   final VoidCallback onBack;
 
-  const _Header({
-    required this.title,
-    required this.onBack,
-  });
+  const _Header({required this.title, required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -94,10 +91,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -141,10 +135,7 @@ class _Header extends StatelessWidget {
               color: Colors.white.withOpacity(0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.language_rounded,
-              color: Colors.white,
-            ),
+            child: const Icon(Icons.language_rounded, color: Colors.white),
           ),
         ],
       ),
@@ -200,11 +191,8 @@ class _LanguageOptionCard extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: isSelected
                     ? const LinearGradient(
-                  colors: [
-                    Color(0xFF2563EB),
-                    Color(0xFF9333EA),
-                  ],
-                )
+                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                      )
                     : null,
                 color: isSelected ? null : const Color(0xFFEDE9FE),
                 borderRadius: BorderRadius.circular(18),
@@ -213,8 +201,7 @@ class _LanguageOptionCard extends StatelessWidget {
                 child: Text(
                   iconText,
                   style: TextStyle(
-                    color:
-                    isSelected ? Colors.white : const Color(0xFF7C3AED),
+                    color: isSelected ? Colors.white : const Color(0xFF7C3AED),
                     fontWeight: FontWeight.w900,
                   ),
                 ),

@@ -6,10 +6,7 @@ import 'package:flutter/material.dart';
 class AvatarCropScreen extends StatefulWidget {
   final Uint8List imageBytes;
 
-  const AvatarCropScreen({
-    super.key,
-    required this.imageBytes,
-  });
+  const AvatarCropScreen({super.key, required this.imageBytes});
 
   @override
   State<AvatarCropScreen> createState() => _AvatarCropScreenState();
@@ -29,10 +26,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -43,9 +37,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(
-              onBack: () => Navigator.pop(context),
-            ),
+            _Header(onBack: () => Navigator.pop(context)),
 
             Expanded(
               child: Padding(
@@ -87,16 +79,18 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                             image: widget.imageBytes,
                             controller: cropController,
                             aspectRatio: 1,
-                            initialRectBuilder: InitialRectBuilder.withSizeAndRatio(
-                              size: 0.82,
-                              aspectRatio: 1,
-                            ),
+                            initialRectBuilder:
+                                InitialRectBuilder.withSizeAndRatio(
+                                  size: 0.82,
+                                  aspectRatio: 1,
+                                ),
                             interactive: true,
                             fixCropRect: true,
                             radius: 22,
                             baseColor: Colors.black,
                             maskColor: Colors.black.withOpacity(0.55),
-                            progressIndicator: const CircularProgressIndicator(),
+                            progressIndicator:
+                                const CircularProgressIndicator(),
                             onCropped: (result) {
                               if (!mounted) return;
 
@@ -109,9 +103,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                                   Navigator.pop(context, croppedImage);
 
                                 case CropFailure(:final cause):
-                                  showMessage(
-                                    'Không thể cắt ảnh: $cause',
-                                  );
+                                  showMessage('Không thể cắt ảnh: $cause');
                               }
                             },
                           ),
@@ -144,13 +136,13 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
             onPressed: isCropping ? null : cropImage,
             icon: isCropping
                 ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                 : const Icon(Icons.crop_rounded),
             label: Text(isCropping ? 'Đang cắt ảnh...' : 'Cắt ảnh 1:1'),
             style: ElevatedButton.styleFrom(
@@ -174,9 +166,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
 class _Header extends StatelessWidget {
   final VoidCallback onBack;
 
-  const _Header({
-    required this.onBack,
-  });
+  const _Header({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -184,10 +174,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -231,10 +218,7 @@ class _Header extends StatelessWidget {
               color: Colors.white.withOpacity(0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.crop_square_rounded,
-              color: Colors.white,
-            ),
+            child: const Icon(Icons.crop_square_rounded, color: Colors.white),
           ),
         ],
       ),

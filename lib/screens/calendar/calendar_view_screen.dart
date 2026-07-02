@@ -103,7 +103,9 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
   Widget build(BuildContext context) {
     final selectedTasks = getTasksByDate(selectedDate);
     final totalDueTasks = widget.tasks.length;
-    final highTasks = widget.tasks.where((task) => task.priority == 'High').length;
+    final highTasks = widget.tasks
+        .where((task) => task.priority == 'High')
+        .length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
@@ -194,7 +196,7 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
                       const _EmptySelectedDate()
                     else
                       ...selectedTasks.map(
-                            (task) => _CalendarTaskCard(task: task),
+                        (task) => _CalendarTaskCard(task: task),
                       ),
                   ],
                 ),
@@ -234,10 +236,7 @@ class _CalendarHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -349,11 +348,7 @@ class _HeaderStatCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: Colors.white,
-            size: 22,
-          ),
+          Icon(icon, color: Colors.white, size: 22),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -397,10 +392,7 @@ class _MonthController extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _RoundIconButton(
-          icon: Icons.chevron_left_rounded,
-          onTap: onPrevious,
-        ),
+        _RoundIconButton(icon: Icons.chevron_left_rounded, onTap: onPrevious),
         Expanded(
           child: Center(
             child: Text(
@@ -413,10 +405,7 @@ class _MonthController extends StatelessWidget {
             ),
           ),
         ),
-        _RoundIconButton(
-          icon: Icons.chevron_right_rounded,
-          onTap: onNext,
-        ),
+        _RoundIconButton(icon: Icons.chevron_right_rounded, onTap: onNext),
       ],
     );
   }
@@ -426,10 +415,7 @@ class _RoundIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
 
-  const _RoundIconButton({
-    required this.icon,
-    required this.onTap,
-  });
+  const _RoundIconButton({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -450,11 +436,7 @@ class _RoundIconButton extends StatelessWidget {
             ),
           ],
         ),
-        child: Icon(
-          icon,
-          color: const Color(0xFF7C3AED),
-          size: 28,
-        ),
+        child: Icon(icon, color: const Color(0xFF7C3AED), size: 28),
       ),
     );
   }
@@ -533,7 +515,8 @@ class _CalendarCard extends StatelessWidget {
 
               final tasks = getTasksForDay(dayNumber);
 
-              final isSelected = selectedDate.day == dayNumber &&
+              final isSelected =
+                  selectedDate.day == dayNumber &&
                   selectedDate.month == currentMonth.month &&
                   selectedDate.year == currentMonth.year;
 
@@ -554,9 +537,7 @@ class _CalendarCard extends StatelessWidget {
 class _WeekdayLabel extends StatelessWidget {
   final String label;
 
-  const _WeekdayLabel({
-    required this.label,
-  });
+  const _WeekdayLabel({required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -603,7 +584,9 @@ class _CalendarDayCell extends StatelessWidget {
           color: isSelected ? const Color(0xFF7C3AED) : const Color(0xFFF9FAFB),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF7C3AED) : const Color(0xFFE5E7EB),
+            color: isSelected
+                ? const Color(0xFF7C3AED)
+                : const Color(0xFFE5E7EB),
           ),
         ),
         child: Column(
@@ -621,12 +604,10 @@ class _CalendarDayCell extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (highCount > 0)
-                  const _PriorityDot(color: Color(0xFFEF4444)),
+                if (highCount > 0) const _PriorityDot(color: Color(0xFFEF4444)),
                 if (mediumCount > 0)
                   const _PriorityDot(color: Color(0xFFF59E0B)),
-                if (lowCount > 0)
-                  const _PriorityDot(color: Color(0xFF22C55E)),
+                if (lowCount > 0) const _PriorityDot(color: Color(0xFF22C55E)),
               ],
             ),
           ],
@@ -639,9 +620,7 @@ class _CalendarDayCell extends StatelessWidget {
 class _PriorityDot extends StatelessWidget {
   final Color color;
 
-  const _PriorityDot({
-    required this.color,
-  });
+  const _PriorityDot({required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -649,10 +628,7 @@ class _PriorityDot extends StatelessWidget {
       width: 6,
       height: 6,
       margin: const EdgeInsets.symmetric(horizontal: 1.5),
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -663,10 +639,7 @@ class _PriorityLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -681,18 +654,9 @@ class _PriorityLegend extends StatelessWidget {
       child: const Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _LegendItem(
-            label: 'Cao',
-            color: Color(0xFFEF4444),
-          ),
-          _LegendItem(
-            label: 'Trung bình',
-            color: Color(0xFFF59E0B),
-          ),
-          _LegendItem(
-            label: 'Thấp',
-            color: Color(0xFF22C55E),
-          ),
+          _LegendItem(label: 'Cao', color: Color(0xFFEF4444)),
+          _LegendItem(label: 'Trung bình', color: Color(0xFFF59E0B)),
+          _LegendItem(label: 'Thấp', color: Color(0xFF22C55E)),
         ],
       ),
     );
@@ -703,10 +667,7 @@ class _LegendItem extends StatelessWidget {
   final String label;
   final Color color;
 
-  const _LegendItem({
-    required this.label,
-    required this.color,
-  });
+  const _LegendItem({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -730,15 +691,14 @@ class _LegendItem extends StatelessWidget {
 class _CalendarTaskCard extends StatelessWidget {
   final MockTask task;
 
-  const _CalendarTaskCard({
-    required this.task,
-  });
+  const _CalendarTaskCard({required this.task});
 
   @override
   Widget build(BuildContext context) {
     final config = _getPriorityConfig(task.priority);
-    final progress =
-    task.checklistTotal == 0 ? 0.0 : task.checklistDone / task.checklistTotal;
+    final progress = task.checklistTotal == 0
+        ? 0.0
+        : task.checklistDone / task.checklistTotal;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -863,20 +823,14 @@ class _CalendarTaskCard extends StatelessWidget {
   _PriorityConfig _getPriorityConfig(String priority) {
     switch (priority) {
       case 'High':
-        return _PriorityConfig(
-          label: 'Cao',
-          color: const Color(0xFFEF4444),
-        );
+        return _PriorityConfig(label: 'Cao', color: const Color(0xFFEF4444));
       case 'Medium':
         return _PriorityConfig(
           label: 'Trung bình',
           color: const Color(0xFFF59E0B),
         );
       default:
-        return _PriorityConfig(
-          label: 'Thấp',
-          color: const Color(0xFF22C55E),
-        );
+        return _PriorityConfig(label: 'Thấp', color: const Color(0xFF22C55E));
     }
   }
 }
@@ -885,10 +839,7 @@ class _PriorityConfig {
   final String label;
   final Color color;
 
-  _PriorityConfig({
-    required this.label,
-    required this.color,
-  });
+  _PriorityConfig({required this.label, required this.color});
 }
 
 class _EmptySelectedDate extends StatelessWidget {
@@ -956,11 +907,7 @@ class _CalendarBottomNavBar extends StatelessWidget {
         }
 
         if (index == 1) {
-          AppNavigation.goBoard(
-            context: context,
-            user: user,
-            project: project,
-          );
+          AppNavigation.goBoard(context: context, user: user, project: project);
         }
 
         if (index == 2) {

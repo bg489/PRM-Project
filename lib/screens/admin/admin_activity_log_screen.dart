@@ -28,7 +28,8 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
       final matchAction =
           selectedActionType == 'all' || log.actionType == selectedActionType;
       final matchUser = selectedUserId == 'all' || log.userId == selectedUserId;
-      final matchWorkspace = selectedWorkspaceId == 'all' ||
+      final matchWorkspace =
+          selectedWorkspaceId == 'all' ||
           log.workspaceId == selectedWorkspaceId;
       return matchAction && matchUser && matchWorkspace;
     }).toList();
@@ -41,7 +42,8 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
     return logs.where((log) => log.createdAt.startsWith(todayPrefix)).length;
   }
 
-  int get taskLogs => logs.where((log) => log.actionType.startsWith('TASK')).length;
+  int get taskLogs =>
+      logs.where((log) => log.actionType.startsWith('TASK')).length;
   int get approvalLogs =>
       logs.where((log) => log.actionType.startsWith('APPROVAL')).length;
   int get userLogs =>
@@ -415,7 +417,10 @@ class _FilterPanel extends StatelessWidget {
               icon: Icons.category_outlined,
             ),
             items: [
-              const DropdownMenuItem(value: 'all', child: Text('Tất cả hành động')),
+              const DropdownMenuItem(
+                value: 'all',
+                child: Text('Tất cả hành động'),
+              ),
               ...activityActionTypes.map((type) {
                 return DropdownMenuItem(value: type, child: Text(type));
               }),
@@ -434,7 +439,10 @@ class _FilterPanel extends StatelessWidget {
             items: [
               const DropdownMenuItem(value: 'all', child: Text('Tất cả user')),
               ...users.map((user) {
-                return DropdownMenuItem(value: user.id, child: Text(user.fullName));
+                return DropdownMenuItem(
+                  value: user.id,
+                  child: Text(user.fullName),
+                );
               }),
             ],
             onChanged: (value) {
@@ -508,7 +516,10 @@ class _ActivityLogCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      AdminPill(label: actionConfig.label, color: actionConfig.color),
+                      AdminPill(
+                        label: actionConfig.label,
+                        color: actionConfig.color,
+                      ),
                       const Spacer(),
                       Text(
                         log.createdAt,

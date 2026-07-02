@@ -14,6 +14,7 @@ import '../user/security_settings_screen.dart';
 import '../../utils/app_language_controller.dart';
 import '../../utils/app_text.dart';
 import '../user/language_settings_screen.dart';
+import '../billing/billing_history_screen.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   final MockUser user;
@@ -36,6 +37,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       'productivity_manager_notification_enabled';
 
   bool notificationEnabled = true;
+  LocalNotificationSettings localNotificationSettings =
+      const LocalNotificationSettings();
   bool darkModeEnabled = false;
   late MockUser currentUser;
 
@@ -78,12 +81,15 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> loadNotificationSetting() async {
     final prefs = await SharedPreferences.getInstance();
+    final settings = await AppNotificationService.loadSettings();
 
     if (!mounted) return;
 
     setState(() {
+      localNotificationSettings = settings;
       notificationEnabled =
-          prefs.getBool(notificationSettingKey) ?? currentUser.notificationEnabled;
+          prefs.getBool(notificationSettingKey) ??
+          settings.masterEnabled && currentUser.notificationEnabled;
     });
   }
 
@@ -101,6 +107,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         });
 
         await prefs.setBool(notificationSettingKey, false);
+        if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -113,9 +120,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
       setState(() {
         notificationEnabled = true;
+        localNotificationSettings = localNotificationSettings.copyWith(
+          masterEnabled: true,
+        );
       });
 
       await prefs.setBool(notificationSettingKey, true);
+      await AppNotificationService.saveSettings(localNotificationSettings);
       final updatedUser = await AppDataService.updateSecurity(
         userId: currentUser.id,
         notificationEnabled: true,
@@ -140,9 +151,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     } else {
       setState(() {
         notificationEnabled = false;
+        localNotificationSettings = localNotificationSettings.copyWith(
+          masterEnabled: false,
+        );
       });
 
       await prefs.setBool(notificationSettingKey, false);
+      await AppNotificationService.saveSettings(localNotificationSettings);
       final updatedUser = await AppDataService.updateSecurity(
         userId: currentUser.id,
         notificationEnabled: false,
@@ -165,12 +180,29 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Future<void> updateLocalNotificationOptions(
+    LocalNotificationSettings nextSettings,
+  ) async {
+    await AppNotificationService.saveSettings(nextSettings);
+
+    if (!mounted) return;
+
+    setState(() {
+      localNotificationSettings = nextSettings;
+      notificationEnabled = nextSettings.masterEnabled;
+    });
+  }
+
   int get completedTasks {
-    return widget.tasks.where((task) => task.status == kanbanColumns.last).length;
+    return widget.tasks
+        .where((task) => task.status == kanbanColumns.last)
+        .length;
   }
 
   int get pendingTasks {
-    return widget.tasks.where((task) => task.status != kanbanColumns.last).length;
+    return widget.tasks
+        .where((task) => task.status != kanbanColumns.last)
+        .length;
   }
 
   int get highPriorityTasks {
@@ -199,12 +231,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 Navigator.pop(dialogContext);
                 await AppDataService.logout();
 
+                if (!mounted) return;
+
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const LoginScreen(),
-                  ),
-                      (route) => false,
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
                 );
               },
               style: ElevatedButton.styleFrom(
@@ -231,14 +263,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   Future<void> openEditProfileScreen() async {
     final updatedUser = await Navigator.push<MockUser>(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditProfileScreen(
-          user: currentUser,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => EditProfileScreen(user: currentUser)),
     );
 
-    if (updatedUser == null) return;
+    if (!mounted || updatedUser == null) return;
 
     setState(() {
       currentUser = updatedUser;
@@ -254,230 +282,332 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-  return AnimatedBuilder(
-    animation: appLanguageController,
-    builder: (context, _) {
-      return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      bottomNavigationBar: _ProfileBottomNavBar(
-        user: currentUser,
-        project: widget.project,
-        tasks: widget.tasks,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 90),
-          child: Column(
-            children: [
-              _ProfileHeader(
-                user: currentUser,
-                onBack: () => Navigator.pop(context),
-                onSettingsTap: openEditProfileScreen,
-              ),
-              const SizedBox(height: 18),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ProfileMainCard(
-                  user: currentUser,
-                  projectName: widget.project.name,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.35,
-                  children: [
-                    _StatisticCard(
-                      title: 'Dự án hiện tại',
-                      value: '1',
-                      icon: Icons.folder_open_rounded,
-                      color: const Color(0xFF2563EB),
-                    ),
-                    _StatisticCard(
-                      title: 'Task hoàn thành',
-                      value: '$completedTasks',
-                      icon: Icons.check_circle_rounded,
-                      color: const Color(0xFF22C55E),
-                    ),
-                    _StatisticCard(
-                      title: 'Task đang chờ',
-                      value: '$pendingTasks',
-                      icon: Icons.pending_actions_rounded,
-                      color: const Color(0xFFF59E0B),
-                    ),
-                    _StatisticCard(
-                      title: 'Ưu tiên cao',
-                      value: '$highPriorityTasks',
-                      icon: Icons.flag_rounded,
-                      color: const Color(0xFFEF4444),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionCard(
-                  title: AppText.t('notifications'),
-                  icon: Icons.notifications_active_outlined,
-                  child: Column(
-                    children: [
-                      _SwitchSettingTile(
-                        icon: Icons.notifications_none_rounded,
-                        title: AppText.t('push_notifications'),
-                        subtitle: AppText.t('push_notifications_desc'),
-                        value: notificationEnabled,
-                        onChanged: updateNotificationSetting,
-                      ),
-                      const Divider(height: 1),
-                      _SwitchSettingTile(
-                        icon: Icons.dark_mode_outlined,
-                        title: AppText.t('dark_mode'),
-                        subtitle: AppText.t('dark_mode_desc'),
-                        value: darkModeEnabled,
-                        onChanged: updateDarkModeSetting,
-                      ),
-                    ],
+    return AnimatedBuilder(
+      animation: appLanguageController,
+      builder: (context, _) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          bottomNavigationBar: _ProfileBottomNavBar(
+            user: currentUser,
+            project: widget.project,
+            tasks: widget.tasks,
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 90),
+              child: Column(
+                children: [
+                  _ProfileHeader(
+                    user: currentUser,
+                    onBack: () => Navigator.pop(context),
+                    onSettingsTap: openEditProfileScreen,
                   ),
-                ),
-              ),
+                  const SizedBox(height: 18),
 
-              const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _ProfileMainCard(
+                      user: currentUser,
+                      projectName: widget.project.name,
+                    ),
+                  ),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionCard(
-                  title: AppText.t('account_settings'),
-                  icon: Icons.settings_outlined,
-                  child: Column(
-                    children: [
-                      _SettingTile(
-                        icon: Icons.security_rounded,
-                        title: AppText.t('security'),
-                        subtitle: AppText.t('security_desc'),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => SecuritySettingsScreen(
-                                user: currentUser,
+                  const SizedBox(height: 16),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 1.35,
+                      children: [
+                        _StatisticCard(
+                          title: 'Dự án hiện tại',
+                          value: '1',
+                          icon: Icons.folder_open_rounded,
+                          color: const Color(0xFF2563EB),
+                        ),
+                        _StatisticCard(
+                          title: 'Task hoàn thành',
+                          value: '$completedTasks',
+                          icon: Icons.check_circle_rounded,
+                          color: const Color(0xFF22C55E),
+                        ),
+                        _StatisticCard(
+                          title: 'Task đang chờ',
+                          value: '$pendingTasks',
+                          icon: Icons.pending_actions_rounded,
+                          color: const Color(0xFFF59E0B),
+                        ),
+                        _StatisticCard(
+                          title: 'Ưu tiên cao',
+                          value: '$highPriorityTasks',
+                          icon: Icons.flag_rounded,
+                          color: const Color(0xFFEF4444),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionCard(
+                      title: AppText.t('notifications'),
+                      icon: Icons.notifications_active_outlined,
+                      child: Column(
+                        children: [
+                          _SwitchSettingTile(
+                            icon: Icons.notifications_none_rounded,
+                            title: AppText.t('push_notifications'),
+                            subtitle: AppText.t('push_notifications_desc'),
+                            value: notificationEnabled,
+                            onChanged: updateNotificationSetting,
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.assignment_ind_outlined,
+                            title: 'Nhắc task mới',
+                            subtitle: 'Hiển thị khi bạn được giao task mới',
+                            value:
+                                localNotificationSettings.taskAssignedEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  taskAssignedEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.alarm_rounded,
+                            title: 'Nhắc deadline',
+                            subtitle:
+                                'Nhắc trước hạn 1 ngày, 1 giờ và đúng hạn',
+                            value: localNotificationSettings.deadlineEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  deadlineEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            title: 'Nhắc comment mới',
+                            subtitle: 'Thông báo khi task của bạn có bình luận',
+                            value: localNotificationSettings.commentEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  commentEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.fact_check_outlined,
+                            title: 'Kết quả duyệt yêu cầu',
+                            subtitle:
+                                'Nhận thông báo khi yêu cầu được duyệt/từ chối',
+                            value: localNotificationSettings.approvalEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  approvalEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.volume_up_outlined,
+                            title: 'Âm thanh thông báo',
+                            subtitle: 'Bật/tắt âm thanh local notification',
+                            value: localNotificationSettings.soundEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  soundEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.vibration_rounded,
+                            title: 'Rung khi thông báo',
+                            subtitle: 'Bật/tắt rung trên Android',
+                            value: localNotificationSettings.vibrationEnabled,
+                            onChanged: (value) {
+                              updateLocalNotificationOptions(
+                                localNotificationSettings.copyWith(
+                                  vibrationEnabled: value,
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SwitchSettingTile(
+                            icon: Icons.dark_mode_outlined,
+                            title: AppText.t('dark_mode'),
+                            subtitle: AppText.t('dark_mode_desc'),
+                            value: darkModeEnabled,
+                            onChanged: updateDarkModeSetting,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionCard(
+                      title: AppText.t('account_settings'),
+                      icon: Icons.settings_outlined,
+                      child: Column(
+                        children: [
+                          _SettingTile(
+                            icon: Icons.security_rounded,
+                            title: AppText.t('security'),
+                            subtitle: AppText.t('security_desc'),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      SecuritySettingsScreen(user: currentUser),
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SettingTile(
+                            icon: Icons.language_rounded,
+                            title: AppText.t('language'),
+                            subtitle: appLanguageController.languageLabel,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const LanguageSettingsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SettingTile(
+                            icon: Icons.receipt_long_rounded,
+                            title: 'Lịch sử thanh toán',
+                            subtitle: 'Xem đơn thanh toán và hóa đơn Workspace',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const BillingHistoryScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          _SettingTile(
+                            icon: Icons.help_outline_rounded,
+                            title: AppText.t('help_support'),
+                            subtitle: AppText.t('help_support_desc'),
+                            onTap: () =>
+                                showFeatureMessage(AppText.t('help_support')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionCard(
+                      title: 'Phiên làm việc',
+                      icon: Icons.key_rounded,
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF9FAFB),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFFE5E7EB),
                               ),
                             ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _SettingTile(
-                        icon: Icons.language_rounded,
-                        title: AppText.t('language'),
-                        subtitle: appLanguageController.languageLabel,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const LanguageSettingsScreen(),
+                            child: const Row(
+                              children: [
+                                Icon(
+                                  Icons.verified_user_rounded,
+                                  color: Color(0xFF22C55E),
+                                ),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'JWT Token đang được ghi nhớ trên thiết bị',
+                                    style: TextStyle(
+                                      color: Color(0xFF374151),
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _SettingTile(
-                        icon: Icons.help_outline_rounded,
-                        title: AppText.t('help_support'),
-                        subtitle: AppText.t('help_support_desc'),
-                        onTap: () => showFeatureMessage(AppText.t('help_support')),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionCard(
-                  title: 'Phiên làm việc',
-                  icon: Icons.key_rounded,
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF9FAFB),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFFE5E7EB),
                           ),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_rounded,
-                              color: Color(0xFF22C55E),
-                            ),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'JWT Token đang được ghi nhớ trên thiết bị',
-                                style: TextStyle(
-                                  color: Color(0xFF374151),
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.35,
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed: logout,
+                              icon: const Icon(Icons.logout_rounded),
+                              label: const Text('Đăng xuất'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFEF4444),
+                                side: const BorderSide(
+                                  color: Color(0xFFEF4444),
+                                  width: 1.3,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: OutlinedButton.icon(
-                          onPressed: logout,
-                          icon: const Icon(Icons.logout_rounded),
-                          label: const Text('Đăng xuất'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFEF4444),
-                            side: const BorderSide(
-                              color: Color(0xFFEF4444),
-                              width: 1.3,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
 
-              const SizedBox(height: 24),
-            ],
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-      );
-      },
         );
-          }
+      },
+    );
+  }
 }
 
 class _ProfileHeader extends StatelessWidget {
@@ -497,10 +627,7 @@ class _ProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF9333EA),
-          ],
+          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -547,10 +674,7 @@ class _ProfileHeader extends StatelessWidget {
                 color: Colors.white.withOpacity(0.16),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.settings_rounded,
-                color: Colors.white,
-              ),
+              child: const Icon(Icons.settings_rounded, color: Colors.white),
             ),
           ),
         ],
@@ -563,10 +687,7 @@ class _ProfileMainCard extends StatelessWidget {
   final MockUser user;
   final String projectName;
 
-  const _ProfileMainCard({
-    required this.user,
-    required this.projectName,
-  });
+  const _ProfileMainCard({required this.user, required this.projectName});
 
   @override
   Widget build(BuildContext context) {
@@ -593,10 +714,7 @@ class _ProfileMainCard extends StatelessWidget {
                 height: 92,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF2563EB),
-                      Color(0xFF9333EA),
-                    ],
+                    colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
                   ),
                   borderRadius: BorderRadius.circular(32),
                 ),
@@ -620,10 +738,7 @@ class _ProfileMainCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFF22C55E),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: Colors.white,
-                      width: 3,
-                    ),
+                    border: Border.all(color: Colors.white, width: 3),
                   ),
                   child: const Icon(
                     Icons.check_rounded,
@@ -691,10 +806,7 @@ class _ProfileChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: color.withOpacity(0.12),
         borderRadius: BorderRadius.circular(999),
@@ -702,11 +814,7 @@ class _ProfileChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 15,
-            color: color,
-          ),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 6),
           Text(
             label,
@@ -759,10 +867,7 @@ class _StatisticCard extends StatelessWidget {
               color: color.withOpacity(0.12),
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(
-              icon,
-              color: color,
-            ),
+            child: Icon(icon, color: color),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -828,10 +933,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                color: const Color(0xFF7C3AED),
-              ),
+              Icon(icon, color: const Color(0xFF7C3AED)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -961,10 +1063,7 @@ class _SettingTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFF9CA3AF),
-            ),
+            const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
           ],
         ),
       ),
@@ -975,9 +1074,7 @@ class _SettingTile extends StatelessWidget {
 class _SettingIcon extends StatelessWidget {
   final IconData icon;
 
-  const _SettingIcon({
-    required this.icon,
-  });
+  const _SettingIcon({required this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -988,10 +1085,7 @@ class _SettingIcon extends StatelessWidget {
         color: const Color(0xFFEDE9FE),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Icon(
-        icon,
-        color: const Color(0xFF7C3AED),
-      ),
+      child: Icon(icon, color: const Color(0xFF7C3AED)),
     );
   }
 }
@@ -1020,11 +1114,7 @@ class _ProfileBottomNavBar extends StatelessWidget {
         }
 
         if (index == 1) {
-          AppNavigation.goBoard(
-            context: context,
-            user: user,
-            project: project,
-          );
+          AppNavigation.goBoard(context: context, user: user, project: project);
         }
 
         if (index == 2) {
@@ -1050,11 +1140,31 @@ class _ProfileBottomNavBar extends StatelessWidget {
         }
       },
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Trang chủ'),
-        NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Bảng'),
-        NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month_rounded), label: 'Lịch'),
-        NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart_rounded), label: 'Phân tích'),
-        NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Cá nhân'),
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Trang chủ',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.grid_view_outlined),
+          selectedIcon: Icon(Icons.grid_view_rounded),
+          label: 'Bảng',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.calendar_month_outlined),
+          selectedIcon: Icon(Icons.calendar_month_rounded),
+          label: 'Lịch',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.bar_chart_outlined),
+          selectedIcon: Icon(Icons.bar_chart_rounded),
+          label: 'Phân tích',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline_rounded),
+          selectedIcon: Icon(Icons.person_rounded),
+          label: 'Cá nhân',
+        ),
       ],
     );
   }

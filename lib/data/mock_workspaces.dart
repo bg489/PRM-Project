@@ -2,7 +2,9 @@ class MockWorkspace {
   final String id;
   final String name;
   final String description;
+  final String ownerId;
   final int memberCount;
+  final List<String> memberIds;
   final int projectCount;
   final String iconText;
 
@@ -10,7 +12,9 @@ class MockWorkspace {
     required this.id,
     required this.name,
     required this.description,
+    this.ownerId = '',
     required this.memberCount,
+    this.memberIds = const [],
     required this.projectCount,
     required this.iconText,
   });
@@ -20,7 +24,10 @@ class MockWorkspace {
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
+      ownerId:
+          json['ownerId']?.toString() ?? json['owner_id']?.toString() ?? '',
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+      memberIds: _stringList(json['memberIds'] ?? json['member_ids']),
       projectCount: (json['projectCount'] as num?)?.toInt() ?? 0,
       iconText: json['iconText']?.toString() ?? 'WS',
     );
@@ -31,11 +38,30 @@ class MockWorkspace {
       'id': id,
       'name': name,
       'description': description,
+      'ownerId': ownerId,
       'memberCount': memberCount,
+      'memberIds': memberIds,
       'projectCount': projectCount,
       'iconText': iconText,
     };
   }
+}
+
+List<String> _stringList(dynamic value) {
+  if (value is List) {
+    return value
+        .map((item) => item.toString())
+        .where((item) => item.isNotEmpty)
+        .toList();
+  }
+  if (value is String && value.trim().isNotEmpty) {
+    return value
+        .split(',')
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+  }
+  return const [];
 }
 
 class MockProject {
@@ -68,7 +94,8 @@ class MockProject {
   factory MockProject.fromJson(Map<String, dynamic> json) {
     return MockProject(
       id: json['id']?.toString() ?? '',
-      workspaceId: json['workspaceId']?.toString() ??
+      workspaceId:
+          json['workspaceId']?.toString() ??
           json['workspace_id']?.toString() ??
           '',
       name: json['name']?.toString() ?? '',
@@ -107,7 +134,9 @@ const List<MockWorkspace> mockWorkspaces = [
     id: 'ws001',
     name: 'Phát triển Sản phẩm',
     description: 'Không gian dành cho team sản phẩm và kỹ thuật',
+    ownerId: 'u002',
     memberCount: 12,
+    memberIds: ['u001', 'u002', 'u003', 'u004', 'u005', 'u006'],
     projectCount: 5,
     iconText: 'SP',
   ),
@@ -115,7 +144,9 @@ const List<MockWorkspace> mockWorkspaces = [
     id: 'ws002',
     name: 'Marketing & Truyền thông',
     description: 'Quản lý campaign, content và truyền thông',
+    ownerId: 'u002',
     memberCount: 8,
+    memberIds: ['u001', 'u002', 'u003', 'u005'],
     projectCount: 3,
     iconText: 'MK',
   ),
@@ -123,7 +154,9 @@ const List<MockWorkspace> mockWorkspaces = [
     id: 'ws003',
     name: 'Vận hành Nội bộ',
     description: 'Theo dõi các task vận hành công ty',
+    ownerId: 'u001',
     memberCount: 6,
+    memberIds: ['u001', 'u002', 'u003', 'u004'],
     projectCount: 2,
     iconText: 'VH',
   ),

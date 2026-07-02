@@ -9,6 +9,8 @@ import '../screens/calendar/calendar_view_screen.dart';
 import '../screens/analytics/productivity_analytics_screen.dart';
 import '../screens/profile/profile_settings_screen.dart';
 
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 class AppNavigation {
   static void goHome(BuildContext context) {
     Navigator.popUntil(context, (route) => route.isFirst);
@@ -22,12 +24,9 @@ class AppNavigation {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => ProjectBoardScreen(
-          project: project,
-          user: user,
-        ),
+        builder: (_) => ProjectBoardScreen(project: project, user: user),
       ),
-          (route) => route.isFirst,
+      (route) => route.isFirst,
     );
   }
 
@@ -40,13 +39,10 @@ class AppNavigation {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => CalendarViewScreen(
-          user: user,
-          project: project,
-          tasks: tasks,
-        ),
+        builder: (_) =>
+            CalendarViewScreen(user: user, project: project, tasks: tasks),
       ),
-          (route) => route.isFirst,
+      (route) => route.isFirst,
     );
   }
 
@@ -65,7 +61,7 @@ class AppNavigation {
           tasks: tasks,
         ),
       ),
-          (route) => route.isFirst,
+      (route) => route.isFirst,
     );
   }
 
@@ -78,13 +74,10 @@ class AppNavigation {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => ProfileSettingsScreen(
-          user: user,
-          project: project,
-          tasks: tasks,
-        ),
+        builder: (_) =>
+            ProfileSettingsScreen(user: user, project: project, tasks: tasks),
       ),
-          (route) => route.isFirst,
+      (route) => route.isFirst,
     );
   }
 }

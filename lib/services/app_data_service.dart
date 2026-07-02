@@ -1,5 +1,7 @@
 import '../data/mock_activity_logs.dart';
 import '../data/mock_approval_requests.dart';
+import '../data/billing_models.dart';
+import '../data/chat_models.dart';
 import '../data/mock_notifications.dart';
 import '../data/mock_tasks.dart';
 import '../data/mock_users.dart';
@@ -281,6 +283,15 @@ class AppDataService {
 
   static Future<String?> currentToken() {
     return apiClient.getToken();
+  }
+
+  static Future<MockUser?> fetchCurrentUser() async {
+    try {
+      final json = await apiClient.get('/auth/me') as Map<String, dynamic>;
+      return MockUser.fromJson(json['user'] as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<List<MockUser>> fetchUsers() async {
@@ -624,6 +635,119 @@ class AppDataService {
   static Future<AdminSummary> fetchAdminSummary() async {
     final json = await apiClient.get('/admin/summary');
     return AdminSummary.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<List<SubscriptionPlan>> fetchPlans() async {
+    final json = await apiClient.get('/plans');
+    return _list(json).map((item) => SubscriptionPlan.fromJson(item)).toList();
+  }
+
+  static Future<WorkspaceSubscription> fetchWorkspaceSubscription(
+    String workspaceId,
+  ) async {
+    final json = await apiClient.get('/subscriptions/workspace/$workspaceId');
+    return WorkspaceSubscription.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<PaymentOrder> createCheckout({
+    required String workspaceId,
+    required String planId,
+    required String paymentMethod,
+  }) async {
+    final json = await apiClient.post(
+      '/subscriptions/checkout',
+      body: {
+        'workspaceId': workspaceId,
+        'planId': planId,
+        'paymentMethod': paymentMethod,
+      },
+    );
+    return PaymentOrder.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<PaymentConfirmationResult> confirmPayment(
+    String orderId,
+  ) async {
+    final json = await apiClient.post('/payments/$orderId/confirm');
+    return PaymentConfirmationResult.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<PaymentOrder> failPayment(String orderId) async {
+    final json = await apiClient.post('/payments/$orderId/fail');
+    return PaymentOrder.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<List<PaymentOrder>> fetchPaymentHistory() async {
+    final json = await apiClient.get('/payments/history');
+    return _list(json).map((item) => PaymentOrder.fromJson(item)).toList();
+  }
+
+  static Future<Invoice> fetchInvoice(String invoiceId) async {
+    final json = await apiClient.get('/invoices/$invoiceId');
+    return Invoice.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<List<ChatConversation>> fetchChatConversations({
+    String? workspaceId,
+    String? type,
+    String? search,
+  }) async {
+    final json = await apiClient.get(
+      '/chat/conversations',
+      query: {'workspaceId': workspaceId, 'type': type, 'search': search},
+    );
+    return _list(json).map((item) => ChatConversation.fromJson(item)).toList();
+  }
+
+  static Future<ChatConversation> createDirectConversation({
+    required String targetUserId,
+    String? workspaceId,
+  }) async {
+    final json = await apiClient.post(
+      '/chat/conversations/direct',
+      body: {'targetUserId': targetUserId, 'workspaceId': workspaceId},
+    );
+    return ChatConversation.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<ChatConversation> createGroupConversation({
+    required String workspaceId,
+    required String title,
+    required List<String> memberIds,
+  }) async {
+    final json = await apiClient.post(
+      '/chat/conversations/group',
+      body: {
+        'workspaceId': workspaceId,
+        'title': title,
+        'memberIds': memberIds,
+      },
+    );
+    return ChatConversation.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<List<ChatMessage>> fetchChatMessages(
+    String conversationId,
+  ) async {
+    final json = await apiClient.get(
+      '/chat/conversations/$conversationId/messages',
+    );
+    return _list(json).map((item) => ChatMessage.fromJson(item)).toList();
+  }
+
+  static Future<ChatMessage> sendChatMessage({
+    required String conversationId,
+    required String content,
+  }) async {
+    final json = await apiClient.post(
+      '/chat/conversations/$conversationId/messages',
+      body: {'content': content},
+    );
+    return ChatMessage.fromJson(json as Map<String, dynamic>);
+  }
+
+  static Future<void> markConversationRead(String conversationId) async {
+    await apiClient.patch('/chat/conversations/$conversationId/read');
   }
 }
 

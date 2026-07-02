@@ -4,6 +4,7 @@ import '../../data/mock_tasks.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
+import '../../utils/app_notification_service.dart';
 import '../../utils/search_utils.dart';
 import '../task/task_detail_screen.dart';
 import 'user_approval_requests_screen.dart';
@@ -51,6 +52,9 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         myTasks = fetchedTasks;
         isLoading = false;
       });
+      for (final task in fetchedTasks) {
+        await AppNotificationService.scheduleTaskDeadlineReminder(task);
+      }
     } catch (_) {
       final assignedTasks = mockTasks.where((task) {
         return task.assigneeName == widget.user.fullName ||
@@ -68,6 +72,9 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                   .toList();
         isLoading = false;
       });
+      for (final task in myTasks) {
+        await AppNotificationService.scheduleTaskDeadlineReminder(task);
+      }
     }
   }
 

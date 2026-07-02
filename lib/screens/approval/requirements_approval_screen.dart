@@ -66,7 +66,8 @@ class _RequirementsApprovalScreenState
         approvalRequests = mockApprovalRequests
             .where((request) => request.projectId == widget.project.id)
             .toList();
-        errorMessage = 'Chưa kết nối được backend, đang hiển thị yêu cầu dự phòng.';
+        errorMessage =
+            'Chưa kết nối được backend, đang hiển thị yêu cầu dự phòng.';
         isLoading = false;
       });
     }
@@ -82,7 +83,9 @@ class _RequirementsApprovalScreenState
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           title: const Text('Nhập lý do từ chối'),
           content: TextField(
             controller: reasonController,
@@ -132,7 +135,9 @@ class _RequirementsApprovalScreenState
       );
       if (!mounted) return;
       setState(() {
-        final index = approvalRequests.indexWhere((item) => item.id == request.id);
+        final index = approvalRequests.indexWhere(
+          (item) => item.id == request.id,
+        );
         if (index != -1) {
           approvalRequests[index] = savedRequest;
         }
@@ -410,15 +415,9 @@ class _ApprovalCard extends StatelessWidget {
   _StatusConfig _getStatusConfig(String status) {
     switch (status) {
       case 'APPROVED':
-        return const _StatusConfig(
-          label: 'Đã duyệt',
-          color: Color(0xFF22C55E),
-        );
+        return const _StatusConfig(label: 'Đã duyệt', color: Color(0xFF22C55E));
       case 'REJECTED':
-        return const _StatusConfig(
-          label: 'Từ chối',
-          color: Color(0xFFEF4444),
-        );
+        return const _StatusConfig(label: 'Từ chối', color: Color(0xFFEF4444));
       default:
         return const _StatusConfig(
           label: 'Chờ duyệt',
@@ -444,8 +443,5 @@ class _StatusConfig {
   final String label;
   final Color color;
 
-  const _StatusConfig({
-    required this.label,
-    required this.color,
-  });
+  const _StatusConfig({required this.label, required this.color});
 }
