@@ -30,8 +30,8 @@ class WorkspaceDashboardScreen extends StatefulWidget {
 
 class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   int selectedWorkspaceIndex = 0;
-  List<MockWorkspace> workspaces = List.from(mockWorkspaces);
-  List<MockProject> allProjects = List.from(mockProjects);
+  List<MockWorkspace> workspaces = [];
+  List<MockProject> allProjects = [];
   final TextEditingController workspaceSearchController =
       TextEditingController();
   final TextEditingController projectSearchController = TextEditingController();
@@ -39,6 +39,9 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   String selectedWorkspaceSort = 'az';
   String selectedProjectTaskCountFilter = 'all';
   String selectedProjectSort = 'az';
+  int myTaskCount = 0;
+  int unreadChatCount = 0;
+  int unreadNotificationCount = 0;
   bool isLoading = true;
   String? errorMessage;
 
@@ -46,6 +49,54 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   void initState() {
     super.initState();
     loadDashboard();
+    loadHeaderCounts();
+  }
+
+  Future<void> loadHeaderCounts() async {
+    final counts = await Future.wait<int?>([
+      _fetchMyTaskCount(),
+      _fetchUnreadChatCount(),
+      _fetchUnreadNotificationCount(),
+    ]);
+    if (!mounted) return;
+
+    setState(() {
+      myTaskCount = counts[0] ?? myTaskCount;
+      unreadChatCount = counts[1] ?? unreadChatCount;
+      unreadNotificationCount = counts[2] ?? unreadNotificationCount;
+    });
+  }
+
+  Future<int?> _fetchMyTaskCount() async {
+    try {
+      final tasks = await AppDataService.fetchTasks(assigneeId: widget.user.id);
+      return tasks.length;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int?> _fetchUnreadChatCount() async {
+    try {
+      final conversations = await AppDataService.fetchChatConversations();
+      return conversations.fold<int>(
+        0,
+        (total, conversation) => total + conversation.unreadCount,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int?> _fetchUnreadNotificationCount() async {
+    try {
+      final notifications = await AppDataService.fetchNotifications(
+        userId: widget.user.id,
+      );
+      return notifications.where((notification) => !notification.isRead).length;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> loadDashboard() async {
@@ -68,6 +119,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
       if (!mounted) return;
 
       setState(() {
+        workspaces = [];
+        allProjects = [];
         isLoading = false;
         errorMessage = error.toString();
       });
@@ -394,7 +447,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
                   },
                 ),
 
-              if (RolePermissions.canCreateProject(widget.user))
+              if (workspaces.isNotEmpty &&
+                  RolePermissions.canCreateProject(widget.user))
                 ListTile(
                   leading: Container(
                     width: 46,
@@ -433,6 +487,24 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
     }
   }
 
+  Future<void> openProfileScreen([MockProject? project]) async {
+    final tasks = project == null
+        ? <MockTask>[]
+        : await loadProjectTasks(project.id);
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProfileSettingsScreen(
+          user: widget.user,
+          project: project,
+          tasks: tasks,
+        ),
+      ),
+    );
+  }
+
   void showMessage(String message) {
     if (!mounted) return;
 
@@ -457,33 +529,6 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
       );
     }
 
-    if (workspaces.isEmpty) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF5F7FB),
-        floatingActionButton: RolePermissions.canCreateWorkspace(widget.user)
-            ? FloatingActionButton(
-                onPressed: openCreateMenu,
-                backgroundColor: const Color(0xFF7C3AED),
-                foregroundColor: Colors.white,
-                child: const Icon(Icons.add_rounded, size: 30),
-              )
-            : null,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              errorMessage ?? 'Chưa có workspace nào trong hệ thống.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF6B7280),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     final visibleWorkspaces = filteredWorkspaces;
     final selectedWorkspace = selectedWorkspaceFrom(visibleWorkspaces);
     final workspaceProjects = filteredProjectsForWorkspace(selectedWorkspace);
@@ -493,8 +538,9 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       floatingActionButton:
-          RolePermissions.canCreateProject(widget.user) ||
-              RolePermissions.canCreateWorkspace(widget.user)
+          RolePermissions.canCreateWorkspace(widget.user) ||
+              (selectedWorkspace != null &&
+                  RolePermissions.canCreateProject(widget.user))
           ? FloatingActionButton(
               onPressed: openCreateMenu,
               backgroundColor: const Color(0xFF7C3AED),
@@ -584,34 +630,9 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
             ),
           );
         },
-        onProfileTap: () async {
-          if (workspaceProjects.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Không có dự án phù hợp bộ lọc để xem hồ sơ dự án',
-                ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-            return;
-          }
-
-          final project = workspaceProjects.first;
-          final tasks = await loadProjectTasks(project.id);
-          if (!context.mounted) return;
-
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ProfileSettingsScreen(
-                user: widget.user,
-                project: project,
-                tasks: tasks,
-              ),
-            ),
-          );
-        },
+        onProfileTap: () => openProfileScreen(
+          workspaceProjects.isEmpty ? null : workspaceProjects.first,
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -621,261 +642,294 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
             children: [
               _Header(
                 user: widget.user,
-                onMyTasksTap: () {
-                  Navigator.push(
+                taskCount: myTaskCount,
+                unreadChatCount: unreadChatCount,
+                unreadNotificationCount: unreadNotificationCount,
+                onMyTasksTap: () async {
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => MyTasksScreen(user: widget.user),
                     ),
                   );
+                  await loadHeaderCounts();
                 },
-                onNotificationsTap: () {
-                  Navigator.push(
+                onNotificationsTap: () async {
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) =>
                           UserNotificationsScreen(user: widget.user),
                     ),
                   );
+                  await loadHeaderCounts();
                 },
-                onChatTap: () {
-                  Navigator.push(
+                onChatTap: () async {
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => ChatListScreen(currentUser: widget.user),
                     ),
                   );
+                  await loadHeaderCounts();
                 },
               ),
               const SizedBox(height: 18),
 
-              if (selectedWorkspace != null) ...[
+              if (workspaces.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: WorkspacePlanStatusCard(
-                    user: widget.user,
-                    workspace: selectedWorkspace,
-                    projectCount: selectedWorkspaceProjectTotal,
-                    memberCount: selectedWorkspace.memberCount,
-                    taskCount: getWorkspaceTaskCount(selectedWorkspace.id),
-                    onUpgradeTap: () =>
-                        openPricingPlanScreen(selectedWorkspace),
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ],
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Không gian làm việc',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF111827),
-                        ),
-                      ),
+                  child: _NoWorkspaceCard(
+                    errorMessage: errorMessage,
+                    canCreateWorkspace: RolePermissions.canCreateWorkspace(
+                      widget.user,
                     ),
-                    _SoftCountPill(
-                      label: '${visibleWorkspaces.length}/${workspaces.length}',
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _DashboardFilterCard(
-                  searchController: workspaceSearchController,
-                  searchLabel: 'Tìm workspace theo tên',
-                  countLabel: 'Số project',
-                  selectedCountFilter: selectedWorkspaceProjectCountFilter,
-                  selectedSort: selectedWorkspaceSort,
-                  countItems: const [
-                    DropdownMenuItem(
-                      value: 'all',
-                      child: Text('Mọi số project'),
-                    ),
-                    DropdownMenuItem(value: 'none', child: Text('0 project')),
-                    DropdownMenuItem(
-                      value: '1-3',
-                      child: Text('1 - 3 project'),
-                    ),
-                    DropdownMenuItem(value: '4+', child: Text('Từ 4 project')),
-                  ],
-                  sortItems: const [
-                    DropdownMenuItem(value: 'az', child: Text('Tên A - Z')),
-                    DropdownMenuItem(value: 'za', child: Text('Tên Z - A')),
-                    DropdownMenuItem(
-                      value: 'projectsAsc',
-                      child: Text('Ít project trước'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'projectsDesc',
-                      child: Text('Nhiều project trước'),
-                    ),
-                  ],
-                  onSearchChanged: (_) => setState(() {}),
-                  onCountChanged: (value) {
-                    setState(() {
-                      selectedWorkspaceProjectCountFilter = value;
-                    });
-                  },
-                  onSortChanged: (value) {
-                    setState(() {
-                      selectedWorkspaceSort = value;
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              if (visibleWorkspaces.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: _DashboardEmptyState(
-                    icon: Icons.workspaces_outline,
-                    message: 'Không có workspace phù hợp bộ lọc.',
+                    onCreateWorkspace: openCreateWorkspaceScreen,
+                    onOpenProfile: () => openProfileScreen(),
+                    onRetry: loadDashboard,
                   ),
                 )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+              else ...[
+                if (selectedWorkspace != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: WorkspacePlanStatusCard(
+                      user: widget.user,
+                      workspace: selectedWorkspace,
+                      projectCount: selectedWorkspaceProjectTotal,
+                      memberCount: selectedWorkspace.memberCount,
+                      taskCount: getWorkspaceTaskCount(selectedWorkspace.id),
+                      onUpgradeTap: () =>
+                          openPricingPlanScreen(selectedWorkspace),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
+
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: visibleWorkspaces.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final workspace = visibleWorkspaces[index];
-                    final isSelected = workspace.id == selectedWorkspace?.id;
-
-                    return GestureDetector(
-                      onTap: () {
-                        final workspaceIndex = workspaces.indexWhere(
-                          (item) => item.id == workspace.id,
-                        );
-                        if (workspaceIndex == -1) return;
-
-                        setState(() {
-                          selectedWorkspaceIndex = workspaceIndex;
-                        });
-                      },
-                      child: _WorkspaceCard(
-                        workspace: workspace,
-                        isSelected: isSelected,
-                        projectCount: getWorkspaceProjectCount(workspace.id),
-                        onEdit: RolePermissions.canCreateWorkspace(widget.user)
-                            ? () => openEditWorkspaceScreen(workspace)
-                            : null,
-                      ),
-                    );
-                  },
-                ),
-
-              const SizedBox(height: 24),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Dự án đang thực hiện',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Không gian làm việc',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF111827),
+                              ),
                         ),
                       ),
-                    ),
-                    _SoftCountPill(
-                      label:
-                          '${workspaceProjects.length}/$selectedWorkspaceProjectTotal dự án',
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _DashboardFilterCard(
-                  searchController: projectSearchController,
-                  searchLabel: 'Tìm project theo tên',
-                  countLabel: 'Số task',
-                  selectedCountFilter: selectedProjectTaskCountFilter,
-                  selectedSort: selectedProjectSort,
-                  countItems: const [
-                    DropdownMenuItem(value: 'all', child: Text('Mọi số task')),
-                    DropdownMenuItem(value: 'none', child: Text('0 task')),
-                    DropdownMenuItem(value: '1-5', child: Text('1 - 5 task')),
-                    DropdownMenuItem(value: '6-20', child: Text('6 - 20 task')),
-                    DropdownMenuItem(value: '21+', child: Text('Từ 21 task')),
-                  ],
-                  sortItems: const [
-                    DropdownMenuItem(value: 'az', child: Text('Tên A - Z')),
-                    DropdownMenuItem(value: 'za', child: Text('Tên Z - A')),
-                    DropdownMenuItem(
-                      value: 'tasksAsc',
-                      child: Text('Ít task trước'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'tasksDesc',
-                      child: Text('Nhiều task trước'),
-                    ),
-                  ],
-                  onSearchChanged: (_) => setState(() {}),
-                  onCountChanged: (value) {
-                    setState(() {
-                      selectedProjectTaskCountFilter = value;
-                    });
-                  },
-                  onSortChanged: (value) {
-                    setState(() {
-                      selectedProjectSort = value;
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              if (workspaceProjects.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: _DashboardEmptyState(
-                    icon: Icons.folder_off_outlined,
-                    message: 'Không có project phù hợp bộ lọc.',
+                      _SoftCountPill(
+                        label:
+                            '${visibleWorkspaces.length}/${workspaces.length}',
+                      ),
+                    ],
                   ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+                ),
+                const SizedBox(height: 12),
+
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: workspaceProjects.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    final project = workspaceProjects[index];
-                    return _ProjectCard(
-                      project: project,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ProjectBoardScreen(
-                              project: project,
-                              user: widget.user,
-                            ),
+                  child: _DashboardFilterCard(
+                    searchController: workspaceSearchController,
+                    searchLabel: 'Tìm workspace theo tên',
+                    countLabel: 'Số project',
+                    selectedCountFilter: selectedWorkspaceProjectCountFilter,
+                    selectedSort: selectedWorkspaceSort,
+                    countItems: const [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Text('Mọi số project'),
+                      ),
+                      DropdownMenuItem(value: 'none', child: Text('0 project')),
+                      DropdownMenuItem(
+                        value: '1-3',
+                        child: Text('1 - 3 project'),
+                      ),
+                      DropdownMenuItem(
+                        value: '4+',
+                        child: Text('Từ 4 project'),
+                      ),
+                    ],
+                    sortItems: const [
+                      DropdownMenuItem(value: 'az', child: Text('Tên A - Z')),
+                      DropdownMenuItem(value: 'za', child: Text('Tên Z - A')),
+                      DropdownMenuItem(
+                        value: 'projectsAsc',
+                        child: Text('Ít project trước'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'projectsDesc',
+                        child: Text('Nhiều project trước'),
+                      ),
+                    ],
+                    onSearchChanged: (_) => setState(() {}),
+                    onCountChanged: (value) {
+                      setState(() {
+                        selectedWorkspaceProjectCountFilter = value;
+                      });
+                    },
+                    onSortChanged: (value) {
+                      setState(() {
+                        selectedWorkspaceSort = value;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                if (visibleWorkspaces.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: _DashboardEmptyState(
+                      icon: Icons.workspaces_outline,
+                      message: 'Không có workspace phù hợp bộ lọc.',
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    itemCount: visibleWorkspaces.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final workspace = visibleWorkspaces[index];
+                      final isSelected = workspace.id == selectedWorkspace?.id;
+
+                      return GestureDetector(
+                        onTap: () {
+                          final workspaceIndex = workspaces.indexWhere(
+                            (item) => item.id == workspace.id,
+                          );
+                          if (workspaceIndex == -1) return;
+
+                          setState(() {
+                            selectedWorkspaceIndex = workspaceIndex;
+                          });
+                        },
+                        child: _WorkspaceCard(
+                          workspace: workspace,
+                          isSelected: isSelected,
+                          projectCount: getWorkspaceProjectCount(workspace.id),
+                          onEdit:
+                              RolePermissions.canCreateWorkspace(widget.user)
+                              ? () => openEditWorkspaceScreen(workspace)
+                              : null,
+                        ),
+                      );
+                    },
+                  ),
+
+                const SizedBox(height: 24),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Dự án đang thực hiện',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
                           ),
-                        );
-                      },
-                    );
-                  },
+                        ),
+                      ),
+                      _SoftCountPill(
+                        label:
+                            '${workspaceProjects.length}/$selectedWorkspaceProjectTotal dự án',
+                      ),
+                    ],
+                  ),
                 ),
+
+                const SizedBox(height: 12),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: _DashboardFilterCard(
+                    searchController: projectSearchController,
+                    searchLabel: 'Tìm project theo tên',
+                    countLabel: 'Số task',
+                    selectedCountFilter: selectedProjectTaskCountFilter,
+                    selectedSort: selectedProjectSort,
+                    countItems: const [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Text('Mọi số task'),
+                      ),
+                      DropdownMenuItem(value: 'none', child: Text('0 task')),
+                      DropdownMenuItem(value: '1-5', child: Text('1 - 5 task')),
+                      DropdownMenuItem(
+                        value: '6-20',
+                        child: Text('6 - 20 task'),
+                      ),
+                      DropdownMenuItem(value: '21+', child: Text('Từ 21 task')),
+                    ],
+                    sortItems: const [
+                      DropdownMenuItem(value: 'az', child: Text('Tên A - Z')),
+                      DropdownMenuItem(value: 'za', child: Text('Tên Z - A')),
+                      DropdownMenuItem(
+                        value: 'tasksAsc',
+                        child: Text('Ít task trước'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'tasksDesc',
+                        child: Text('Nhiều task trước'),
+                      ),
+                    ],
+                    onSearchChanged: (_) => setState(() {}),
+                    onCountChanged: (value) {
+                      setState(() {
+                        selectedProjectTaskCountFilter = value;
+                      });
+                    },
+                    onSortChanged: (value) {
+                      setState(() {
+                        selectedProjectSort = value;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                if (workspaceProjects.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: _DashboardEmptyState(
+                      icon: Icons.folder_off_outlined,
+                      message: 'Không có project phù hợp bộ lọc.',
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    itemCount: workspaceProjects.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 16),
+                    itemBuilder: (context, index) {
+                      final project = workspaceProjects[index];
+                      return _ProjectCard(
+                        project: project,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ProjectBoardScreen(
+                                project: project,
+                                user: widget.user,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+              ],
             ],
           ),
         ),
@@ -886,12 +940,18 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
 
 class _Header extends StatelessWidget {
   final MockUser user;
+  final int taskCount;
+  final int unreadChatCount;
+  final int unreadNotificationCount;
   final VoidCallback onMyTasksTap;
   final VoidCallback onNotificationsTap;
   final VoidCallback onChatTap;
 
   const _Header({
     required this.user,
+    required this.taskCount,
+    required this.unreadChatCount,
+    required this.unreadNotificationCount,
     required this.onMyTasksTap,
     required this.onNotificationsTap,
     required this.onChatTap,
@@ -948,19 +1008,19 @@ class _Header extends StatelessWidget {
           ),
           _HeaderIcon(
             icon: Icons.task_alt_rounded,
-            badgeText: '3',
+            badgeCount: taskCount,
             onTap: onMyTasksTap,
           ),
           const SizedBox(width: 10),
           _HeaderIcon(
             icon: Icons.chat_bubble_outline_rounded,
-            badgeText: '',
+            badgeCount: unreadChatCount,
             onTap: onChatTap,
           ),
           const SizedBox(width: 10),
           _HeaderIcon(
             icon: Icons.notifications_none_rounded,
-            badgeText: '3',
+            badgeCount: unreadNotificationCount,
             onTap: onNotificationsTap,
           ),
         ],
@@ -971,12 +1031,12 @@ class _Header extends StatelessWidget {
 
 class _HeaderIcon extends StatelessWidget {
   final IconData icon;
-  final String badgeText;
+  final int badgeCount;
   final VoidCallback onTap;
 
   const _HeaderIcon({
     required this.icon,
-    required this.badgeText,
+    required this.badgeCount,
     required this.onTap,
   });
 
@@ -998,7 +1058,7 @@ class _HeaderIcon extends StatelessWidget {
             child: Icon(icon, color: Colors.white, size: 24),
           ),
         ),
-        if (badgeText.isNotEmpty)
+        if (badgeCount > 0)
           Positioned(
             top: -5,
             right: -5,
@@ -1009,7 +1069,7 @@ class _HeaderIcon extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                badgeText,
+                badgeCount > 99 ? '99+' : '$badgeCount',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 10,
@@ -1159,6 +1219,163 @@ class _DashboardEmptyState extends StatelessWidget {
               color: Color(0xFF6B7280),
               fontWeight: FontWeight.w800,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoWorkspaceCard extends StatelessWidget {
+  final String? errorMessage;
+  final bool canCreateWorkspace;
+  final VoidCallback onCreateWorkspace;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onRetry;
+
+  const _NoWorkspaceCard({
+    required this.errorMessage,
+    required this.canCreateWorkspace,
+    required this.onCreateWorkspace,
+    required this.onOpenProfile,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasError = errorMessage != null && errorMessage!.trim().isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF312E81).withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(
+                  Icons.workspaces_outline,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bạn chưa có workspace',
+                      style: TextStyle(
+                        color: Color(0xFF111827),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Tài khoản vẫn hoạt động bình thường',
+                      style: TextStyle(
+                        color: Color(0xFF16A34A),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            hasError
+                ? 'Không thể tải danh sách workspace lúc này. Bạn vẫn có thể mở trang cá nhân hoặc thử tải lại.'
+                : canCreateWorkspace
+                ? 'Tạo workspace đầu tiên để bắt đầu quản lý thành viên, dự án và công việc.'
+                : 'Bạn có thể dùng hồ sơ, cài đặt, thông báo và đăng xuất trong lúc chờ Admin hoặc Manager thêm vào workspace.',
+            style: const TextStyle(
+              color: Color(0xFF4B5563),
+              height: 1.55,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (hasError) ...[
+            const SizedBox(height: 10),
+            Text(
+              errorMessage!,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFDC2626),
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          if (canCreateWorkspace) ...[
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: onCreateWorkspace,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Tạo workspace đầu tiên'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF7C3AED),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onOpenProfile,
+                  icon: const Icon(Icons.person_outline_rounded),
+                  label: const Text('Trang cá nhân'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF4F46E5),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconButton.filledTonal(
+                onPressed: onRetry,
+                tooltip: 'Tải lại workspace',
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
           ),
         ],
       ),

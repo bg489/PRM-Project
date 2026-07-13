@@ -313,10 +313,9 @@ class AppDataService {
     final json = await apiClient.patch(
       '/users/$userId/security',
       body: {
-        if (twoStepEnabled != null) 'twoStepEnabled': twoStepEnabled,
-        if (biometricEnabled != null) 'biometricEnabled': biometricEnabled,
-        if (notificationEnabled != null)
-          'notificationEnabled': notificationEnabled,
+        'twoStepEnabled': ?twoStepEnabled,
+        'biometricEnabled': ?biometricEnabled,
+        'notificationEnabled': ?notificationEnabled,
       },
     );
     return MockUser.fromJson(json as Map<String, dynamic>);
@@ -561,7 +560,7 @@ class AppDataService {
       '/requirements/$requirementId/review',
       body: {
         'status': status,
-        if (rejectReason != null) 'rejectReason': rejectReason,
+        'rejectReason': ?rejectReason,
       },
     );
   }
@@ -589,7 +588,7 @@ class AppDataService {
       '/approval-requests/$id/review',
       body: {
         'status': status,
-        if (rejectReason != null) 'rejectReason': rejectReason,
+        'rejectReason': ?rejectReason,
       },
     );
     return MockApprovalRequest.fromJson(json as Map<String, dynamic>);

@@ -511,7 +511,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       itemCount: visibleColumns.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 16),
+                      separatorBuilder: (_, _) => const SizedBox(width: 16),
                       itemBuilder: (context, index) {
                         final columnName = visibleColumns[index];
                         final columnTasks = visibleTasks
@@ -564,7 +564,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                                         ? _EmptyColumn(columnName: columnName)
                                         : ListView.separated(
                                             itemCount: columnTasks.length,
-                                            separatorBuilder: (_, __) =>
+                                            separatorBuilder: (_, _) =>
                                                 const SizedBox(height: 12),
                                             itemBuilder: (context, taskIndex) {
                                               final task =
