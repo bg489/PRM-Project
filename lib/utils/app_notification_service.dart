@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/mock_tasks.dart';
+import '../data/mock_users.dart';
 import '../services/app_data_service.dart';
 import '../screens/task/task_detail_screen.dart';
 import 'app_navigation.dart';
@@ -108,6 +109,11 @@ class AppNotificationService {
       );
 
   static String? _pendingLaunchPayload;
+  static const String _deliveredNotificationKeyPrefix =
+      'pm_delivered_notification_ids_';
+  static const String _notificationPermissionRequestedKey =
+      'pm_notification_permission_requested';
+  static const String _scheduledTaskIdsKeyPrefix = 'pm_scheduled_task_ids_';
 
   static Future<void> init() async {
     tzdata.initializeTimeZones();
@@ -150,6 +156,79 @@ class AppNotificationService {
     if (payload == null || payload.isEmpty) return;
     _pendingLaunchPayload = null;
     await _openPayload(payload);
+  }
+
+  static Future<void> syncForUser(
+    MockUser user, {
+    bool scheduleDeadlines = true,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_notificationPermissionRequestedKey) != true) {
+        await requestPermission();
+        await prefs.setBool(_notificationPermissionRequestedKey, true);
+      }
+    } catch (_) {}
+
+    try {
+      final notifications = await AppDataService.fetchNotifications(
+        userId: user.id,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final deliveredKey = '$_deliveredNotificationKeyPrefix${user.id}';
+      final delivered = (prefs.getStringList(deliveredKey) ?? const <String>[])
+          .toSet();
+
+      for (final notification in notifications.reversed) {
+        if (notification.isRead || delivered.contains(notification.id)) {
+          continue;
+        }
+        final category = switch (notification.type) {
+          'TASK_ASSIGNED' => categoryTaskAssigned,
+          'COMMENT_ADDED' => categoryComment,
+          'APPROVAL_APPROVED' || 'APPROVAL_REJECTED' => categoryApproval,
+          _ => categoryTaskUpdated,
+        };
+        await showInstantNotification(
+          notification.title,
+          notification.message,
+          id: notification.id.hashCode & 0x7fffffff,
+          category: category,
+          payload: jsonEncode({
+            'type': notification.type,
+            'taskId': notification.taskId,
+            'projectId': notification.projectId,
+          }),
+        );
+        delivered.add(notification.id);
+      }
+
+      final recentIds = delivered.toList();
+      if (recentIds.length > 300) {
+        recentIds.removeRange(0, recentIds.length - 300);
+      }
+      await prefs.setStringList(deliveredKey, recentIds);
+    } catch (_) {}
+
+    if (scheduleDeadlines) {
+      try {
+        final tasks = await AppDataService.fetchTasks(assigneeId: user.id);
+        final prefs = await SharedPreferences.getInstance();
+        final scheduledKey = '$_scheduledTaskIdsKeyPrefix${user.id}';
+        final previousTaskIds = (prefs.getStringList(scheduledKey) ?? const [])
+            .toSet();
+        final currentTaskIds = tasks.map((task) => task.id).toSet();
+        for (final removedTaskId in previousTaskIds.difference(
+          currentTaskIds,
+        )) {
+          await cancelTaskDeadlineReminders(removedTaskId);
+        }
+        for (final task in tasks) {
+          await scheduleTaskDeadlineReminder(task);
+        }
+        await prefs.setStringList(scheduledKey, currentTaskIds.toList());
+      } catch (_) {}
+    }
   }
 
   static Future<bool> requestPermission() async {

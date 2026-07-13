@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../data/mock_users.dart';
 import '../../data/billing_models.dart';
@@ -17,6 +19,8 @@ import '../../services/app_data_service.dart';
 import '../billing/pricing_plan_screen.dart';
 import '../billing/workspace_plan_status_card.dart';
 import '../chat/chat_list_screen.dart';
+import 'workspace_members_screen.dart';
+import '../../utils/app_notification_service.dart';
 
 class WorkspaceDashboardScreen extends StatefulWidget {
   final MockUser user;
@@ -28,7 +32,8 @@ class WorkspaceDashboardScreen extends StatefulWidget {
       _WorkspaceDashboardScreenState();
 }
 
-class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
+class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
+    with WidgetsBindingObserver {
   int selectedWorkspaceIndex = 0;
   List<MockWorkspace> workspaces = [];
   List<MockProject> allProjects = [];
@@ -44,12 +49,36 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
   int unreadNotificationCount = 0;
   bool isLoading = true;
   String? errorMessage;
+  Timer? notificationSyncTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     loadDashboard();
     loadHeaderCounts();
+    unawaited(syncAccountNotifications(scheduleDeadlines: true));
+    notificationSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      unawaited(syncAccountNotifications());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(syncAccountNotifications(scheduleDeadlines: true));
+    }
+  }
+
+  Future<void> syncAccountNotifications({
+    bool scheduleDeadlines = false,
+  }) async {
+    await AppNotificationService.syncForUser(
+      widget.user,
+      scheduleDeadlines: scheduleDeadlines,
+    );
+    if (!mounted) return;
+    await loadHeaderCounts();
   }
 
   Future<void> loadHeaderCounts() async {
@@ -340,6 +369,18 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
     }
   }
 
+  Future<void> openWorkspaceMembersScreen(MockWorkspace workspace) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkspaceMembersScreen(
+          workspace: workspace,
+          currentUser: widget.user,
+        ),
+      ),
+    );
+  }
+
   Future<void> openCreateProjectScreen() async {
     final selectedWorkspace = selectedWorkspaceFrom(filteredWorkspaces);
     if (selectedWorkspace == null) {
@@ -363,7 +404,6 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
       final savedProject = await AppDataService.createProject(
         workspaceId: selectedWorkspace.id,
         name: newProject.name,
-        code: newProject.code,
         description: newProject.description,
         deadline: newProject.deadline,
       );
@@ -515,6 +555,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
 
   @override
   void dispose() {
+    notificationSyncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     workspaceSearchController.dispose();
     projectSearchController.dispose();
     super.dispose();
@@ -813,6 +855,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen> {
                           workspace: workspace,
                           isSelected: isSelected,
                           projectCount: getWorkspaceProjectCount(workspace.id),
+                          onViewMembers: () =>
+                              openWorkspaceMembersScreen(workspace),
                           onEdit:
                               RolePermissions.canCreateWorkspace(widget.user)
                               ? () => openEditWorkspaceScreen(workspace)
@@ -1401,12 +1445,14 @@ class _WorkspaceCard extends StatelessWidget {
   final MockWorkspace workspace;
   final bool isSelected;
   final int projectCount;
+  final VoidCallback onViewMembers;
   final VoidCallback? onEdit;
 
   const _WorkspaceCard({
     required this.workspace,
     required this.isSelected,
     required this.projectCount,
+    required this.onViewMembers,
     this.onEdit,
   });
 
@@ -1467,33 +1513,65 @@ class _WorkspaceCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 7),
-                Row(
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 7,
                   children: [
-                    const Icon(
-                      Icons.group_outlined,
-                      size: 16,
-                      color: Color(0xFF6B7280),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${workspace.memberCount} thành viên',
-                      style: const TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 13,
+                    Tooltip(
+                      message: 'Xem tên và email thành viên',
+                      child: InkWell(
+                        onTap: onViewMembers,
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.group_outlined,
+                                size: 16,
+                                color: Color(0xFF2563EB),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${workspace.memberCount} thành viên',
+                                style: const TextStyle(
+                                  color: Color(0xFF2563EB),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    const Icon(
-                      Icons.folder_open_outlined,
-                      size: 16,
-                      color: Color(0xFF6B7280),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$projectCount dự án',
-                      style: const TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 13,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.folder_open_outlined,
+                            size: 16,
+                            color: Color(0xFF6B7280),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$projectCount dự án',
+                            style: const TextStyle(
+                              color: Color(0xFF6B7280),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1511,14 +1589,6 @@ class _WorkspaceCard extends StatelessWidget {
                   icon: const Icon(Icons.edit_rounded),
                   color: const Color(0xFF7C3AED),
                 ),
-              Icon(
-                isSelected
-                    ? Icons.check_circle_rounded
-                    : Icons.chevron_right_rounded,
-                color: isSelected
-                    ? const Color(0xFF7C3AED)
-                    : const Color(0xFF9CA3AF),
-              ),
             ],
           ),
         ],

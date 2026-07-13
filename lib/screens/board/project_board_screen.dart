@@ -270,6 +270,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
       MaterialPageRoute(
         builder: (_) => CreateEditTaskScreen(
           projectId: widget.project.id,
+          workspaceId: widget.project.workspaceId,
           currentUser: widget.user,
         ),
       ),

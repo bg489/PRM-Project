@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_tasks.dart';
+import '../../data/workspace_member.dart';
 import '../../services/app_data_service.dart';
 import '../../utils/app_notification_service.dart';
 
 class CreateEditTaskScreen extends StatefulWidget {
   final String projectId;
+  final String workspaceId;
   final MockTask? existingTask;
   final MockUser? currentUser;
 
   const CreateEditTaskScreen({
     super.key,
     required this.projectId,
+    required this.workspaceId,
     this.existingTask,
     this.currentUser,
   });
@@ -27,10 +30,11 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
   final checklistController = TextEditingController();
 
   String? selectedAssigneeId;
-  String selectedAssignee = 'Nguyễn Văn A';
+  String selectedAssignee = 'Chưa phân công';
   String selectedAssigneeAvatar = 'NA';
   bool isLoadingUsers = true;
-  List<MockUser> assignees = [];
+  String? assigneeLoadError;
+  List<WorkspaceMember> assignees = [];
   String selectedPriority = 'Medium';
   DateTime selectedDate = DateTime.now().add(const Duration(days: 5));
   bool isSaving = false;
@@ -58,6 +62,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     descriptionController.text = task.description;
     selectedAssignee = task.assigneeName;
     selectedAssigneeAvatar = task.assigneeAvatar;
+    selectedAssigneeId = task.assigneeId;
     selectedPriority = task.priority;
     checklistItems.addAll(
       List.generate(task.checklistTotal, (index) => 'Checklist ${index + 1}'),
@@ -66,48 +71,31 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
 
   Future<void> loadAssignees() async {
     try {
-      final users = await AppDataService.fetchUsers();
-      final activeUsers = users
-          .where((user) => user.isActive && user.role != 'Admin')
+      final workspaceMembers = await AppDataService.fetchWorkspaceMembers(
+        widget.workspaceId,
+      );
+      final activeUsers = workspaceMembers
+          .where((user) => user.isActive)
           .toList();
 
       if (!mounted) return;
 
       setState(() {
         assignees = activeUsers;
-
-        if (assignees.isNotEmpty) {
-          final currentUser = selectedAssigneeId == null
-              ? assignees.first
-              : assignees.firstWhere(
-                  (user) => user.id == selectedAssigneeId,
-                  orElse: () => assignees.first,
-                );
-
-          selectedAssigneeId = currentUser.id;
-          selectedAssignee = currentUser.fullName;
-          selectedAssigneeAvatar = currentUser.avatarText;
+        if (selectedAssigneeId != null &&
+            !assignees.any((user) => user.id == selectedAssigneeId)) {
+          selectedAssigneeId = null;
+          selectedAssignee = 'Chưa phân công';
+          selectedAssigneeAvatar = 'NA';
         }
-
+        assigneeLoadError = null;
         isLoadingUsers = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-
-      final fallbackUsers = mockUsers
-          .where((user) => user.isActive && user.role != 'Admin')
-          .toList();
-
       setState(() {
-        assignees = fallbackUsers;
-
-        if (assignees.isNotEmpty) {
-          final currentUser = assignees.first;
-          selectedAssigneeId = currentUser.id;
-          selectedAssignee = currentUser.fullName;
-          selectedAssigneeAvatar = currentUser.avatarText;
-        }
-
+        assignees = [];
+        assigneeLoadError = error.toString();
         isLoadingUsers = false;
       });
     }
@@ -173,11 +161,6 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
       return;
     }
 
-    if (selectedAssigneeId == null || selectedAssigneeId!.isEmpty) {
-      showMessage('Vui lòng chọn người xử lý');
-      return;
-    }
-
     setState(() {
       isSaving = true;
     });
@@ -213,7 +196,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               projectId: widget.projectId,
               title: title,
               description: normalizedDescription,
-              assigneeId: selectedAssigneeId!,
+              assigneeId: selectedAssigneeId,
               assigneeName: selectedAssignee,
               priority: selectedPriority,
               dueDate: formatDate(selectedDate),
@@ -223,13 +206,8 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
 
       if (!mounted) return;
       try {
-        await AppNotificationService.scheduleTaskDeadlineReminder(savedTask);
         if (savedTask.assigneeId == widget.currentUser?.id) {
-          if (isEditMode) {
-            await AppNotificationService.showTaskUpdated(savedTask);
-          } else {
-            await AppNotificationService.showTaskAssigned(task: savedTask);
-          }
+          await AppNotificationService.syncForUser(widget.currentUser!);
         }
       } catch (_) {}
       if (!mounted) return;
@@ -298,33 +276,88 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                 children: [
                   isLoadingUsers
                       ? const LinearProgressIndicator()
-                      : DropdownButtonFormField<String>(
-                          value: selectedAssigneeId,
-                          decoration: _inputDecoration(
-                            label: 'Người xử lý',
-                            icon: Icons.person_outline_rounded,
-                          ),
-                          items: assignees.map((user) {
-                            return DropdownMenuItem(
-                              value: user.id,
-                              child: Text(
-                                '${user.fullName} (${user.avatarText})',
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Chạm vào một thành viên để giao việc',
+                              style: TextStyle(
+                                color: Color(0xFF6B7280),
+                                fontWeight: FontWeight.w700,
                               ),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            if (value == null) return;
+                            ),
+                            const SizedBox(height: 10),
+                            if (assigneeLoadError != null)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Không thể tải thành viên workspace.',
+                                        style: TextStyle(
+                                          color: Color(0xFF991B1B),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: loadAssignees,
+                                      child: const Text('Thử lại'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                height: 112,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: assignees.length + 1,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 10),
+                                  itemBuilder: (context, index) {
+                                    if (index == 0) {
+                                      return _AssigneeChoiceCard(
+                                        name: 'Chưa phân công',
+                                        email: 'Giao lại sau',
+                                        avatarText: 'NA',
+                                        isSelected: selectedAssigneeId == null,
+                                        onTap: () {
+                                          setState(() {
+                                            selectedAssigneeId = null;
+                                            selectedAssignee = 'Chưa phân công';
+                                            selectedAssigneeAvatar = 'NA';
+                                          });
+                                        },
+                                      );
+                                    }
 
-                            final assignee = assignees.firstWhere(
-                              (user) => user.id == value,
-                            );
-
-                            setState(() {
-                              selectedAssigneeId = assignee.id;
-                              selectedAssignee = assignee.fullName;
-                              selectedAssigneeAvatar = assignee.avatarText;
-                            });
-                          },
+                                    final assignee = assignees[index - 1];
+                                    return _AssigneeChoiceCard(
+                                      name: assignee.fullName,
+                                      email: assignee.email,
+                                      avatarText: assignee.avatarText,
+                                      isSelected:
+                                          selectedAssigneeId == assignee.id,
+                                      onTap: () {
+                                        setState(() {
+                                          selectedAssigneeId = assignee.id;
+                                          selectedAssignee = assignee.fullName;
+                                          selectedAssigneeAvatar =
+                                              assignee.avatarText;
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
                         ),
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
@@ -443,6 +476,97 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
       default:
         return 'Thấp';
     }
+  }
+}
+
+class _AssigneeChoiceCard extends StatelessWidget {
+  final String name;
+  final String email;
+  final String avatarText;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _AssigneeChoiceCard({
+    required this.name,
+    required this.email,
+    required this.avatarText,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 178,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFEDE9FE) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF7C3AED)
+                : const Color(0xFFE5E7EB),
+            width: isSelected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 21,
+              backgroundColor: isSelected
+                  ? const Color(0xFF7C3AED)
+                  : const Color(0xFFEFF6FF),
+              child: Text(
+                avatarText,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : const Color(0xFF2563EB),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF111827),
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: Color(0xFF7C3AED),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

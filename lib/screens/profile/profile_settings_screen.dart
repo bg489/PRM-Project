@@ -229,6 +229,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(dialogContext);
+                await AppNotificationService.cancelAll();
                 await AppDataService.logout();
 
                 if (!mounted) return;
@@ -563,7 +564,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'JWT Token đang được ghi nhớ trên thiết bị',
+                                    'Phiên đăng nhập được lưu trên thiết bị khi bạn bật “Ghi nhớ đăng nhập”',
                                     style: TextStyle(
                                       color: Color(0xFF374151),
                                       fontWeight: FontWeight.w700,

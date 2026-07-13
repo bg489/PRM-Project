@@ -186,14 +186,31 @@ class _AdminProjectManagementScreenState
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: codeController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: adminInputDecoration(
-                          label: 'Mã dự án',
-                          icon: Icons.qr_code_2_rounded,
+                      if (isEditMode)
+                        TextField(
+                          controller: codeController,
+                          readOnly: true,
+                          decoration: adminInputDecoration(
+                            label: 'Mã dự án (không thể thay đổi)',
+                            icon: Icons.qr_code_2_rounded,
+                          ),
+                        )
+                      else
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Text(
+                            'Mã dự án sẽ được tạo tự động và không trùng với dự án khác.',
+                            style: TextStyle(
+                              color: Color(0xFF1E3A8A),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: descriptionController,
@@ -265,10 +282,11 @@ class _AdminProjectManagementScreenState
                                   final description = descriptionController.text
                                       .trim();
 
-                                  if (name.isEmpty || code.isEmpty) {
+                                  if (name.isEmpty ||
+                                      (isEditMode && code.isEmpty)) {
                                     showAdminMessage(
                                       context,
-                                      'Tên dự án và mã dự án không được bỏ trống',
+                                      'Tên dự án không được bỏ trống',
                                     );
                                     return;
                                   }
@@ -300,7 +318,6 @@ class _AdminProjectManagementScreenState
                                         : await AppDataService.createProject(
                                             workspaceId: selectedWorkspaceId,
                                             name: name,
-                                            code: code,
                                             description: description,
                                             deadline: _formatDeadline(
                                               selectedDeadline,

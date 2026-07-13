@@ -4,6 +4,7 @@ import '../../data/mock_tasks.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
+import '../../utils/app_notification_service.dart';
 import '../auth/login_screen.dart';
 import 'admin_activity_log_screen.dart';
 import 'admin_approval_project_selection_screen.dart';
@@ -73,6 +74,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> logout() async {
+    await AppNotificationService.cancelAll();
     await AppDataService.logout();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(

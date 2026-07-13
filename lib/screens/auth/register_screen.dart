@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/mock_users.dart';
 import '../../services/app_data_service.dart';
+import '../../services/api_client.dart';
 import '../dashboard/workspace_dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -81,7 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       setState(() => isLoading = false);
       showMessage(
-        error.toString().contains('409')
+        error is ApiException && error.statusCode == 409
             ? 'Email này đã tồn tại'
             : 'Không thể gửi xác thực: $error',
       );

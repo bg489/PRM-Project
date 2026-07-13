@@ -12,12 +12,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController emailController = TextEditingController(
-    text: 'nguyenvana@company.com',
-  );
-  final TextEditingController passwordController = TextEditingController(
-    text: '123456',
-  );
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   bool rememberMe = true;
   bool isLoading = false;
@@ -42,7 +38,11 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final user = await AppDataService.login(email: email, password: password);
+      final user = await AppDataService.login(
+        email: email,
+        password: password,
+        rememberMe: rememberMe,
+      );
 
       if (!mounted) return;
 

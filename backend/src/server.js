@@ -23,7 +23,7 @@ const defaultVnpayPaymentUrl = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.ht
 const defaultVnpayReturnUrl = `${appPublicUrl}/api/payments/vnpay/return`;
 const permissionDeniedMessage = 'Bạn không có quyền thực hiện thao tác này.';
 const planLockedMessage =
-  'Tính năng này không có trong gói hiện tại. Vui lòng nâng cấp gói Workspace.';
+  'Workspace đã chạm giới hạn của gói hiện tại. Bạn có thể xóa bớt dữ liệu hoặc nâng cấp gói để tiếp tục.';
 const defaultSubscriptionPlans = [
   {
     id: 'plan_free',
@@ -575,6 +575,28 @@ app.get('/api/workspaces', asyncHandler(async (req, res) => {
   res.json(rows.map(mapWorkspace));
 }));
 
+app.get('/api/workspaces/:id/members', asyncHandler(async (req, res) => {
+  await assertCanViewWorkspace(req.user, req.params.id);
+  const rows = await query(
+    `SELECT
+       u.id,
+       u.email,
+       u.full_name,
+       u.role,
+       u.avatar_text,
+       u.is_active,
+       wm.member_role,
+       CASE WHEN w.owner_id = u.id THEN TRUE ELSE FALSE END AS is_owner
+     FROM workspace_members wm
+     JOIN users u ON u.id = wm.user_id
+     JOIN workspaces w ON w.id = wm.workspace_id
+     WHERE wm.workspace_id = ?
+     ORDER BY is_owner DESC, u.full_name ASC, u.email ASC`,
+    [req.params.id],
+  );
+  res.json(rows.map(mapWorkspaceMember));
+}));
+
 app.post('/api/workspaces', asyncHandler(async (req, res) => {
   const { name, description, iconText, memberIds = [] } = req.body;
   if (!name) throw httpError(400, 'Workspace name is required.');
@@ -665,19 +687,21 @@ app.get('/api/projects/:id', asyncHandler(async (req, res) => {
 }));
 
 app.post('/api/projects', asyncHandler(async (req, res) => {
-  const { workspaceId, name, description, code, deadline, memberIds = [] } = req.body;
-  if (!workspaceId || !name || !code) {
-    throw httpError(400, 'workspaceId, name and code are required.');
+  const { workspaceId, name, description, deadline, memberIds = [] } = req.body;
+  if (!workspaceId || !name) {
+    throw httpError(400, 'Vui lòng chọn workspace và nhập tên dự án.');
   }
   const subscription = await getWorkspaceSubscription(workspaceId);
   await assertWorkspaceProjectLimit(workspaceId, subscription.plan);
 
   const projectId = makeId('p');
-  await execute(
-    `INSERT INTO projects (id, workspace_id, name, description, code, deadline, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
-    [projectId, workspaceId, name.trim(), description || '', code.trim().toUpperCase(), toSqlDate(deadline)],
-  );
+  const projectCode = await insertProjectWithUniqueCode({
+    projectId,
+    workspaceId,
+    name: name.trim(),
+    description: description || '',
+    deadline,
+  });
 
   const projectUsers = Array.isArray(memberIds) && memberIds.length > 0
     ? await getUsersByIds([req.user.id, ...memberIds])
@@ -703,12 +727,13 @@ app.post('/api/projects', asyncHandler(async (req, res) => {
     description: `Dự án ${name.trim()} được tạo trong workspace.`,
   });
 
-  res.status(201).json(await getProjectById(projectId));
+  const createdProject = await getProjectById(projectId);
+  res.status(201).json({ ...createdProject, code: projectCode });
 }));
 
 app.put('/api/projects/:id', asyncHandler(async (req, res) => {
   const current = await getProjectById(req.params.id);
-  const { workspaceId, name, description, code, deadline, status } = req.body;
+  const { workspaceId, name, description, deadline, status } = req.body;
 
   await execute(
     `UPDATE projects
@@ -718,7 +743,7 @@ app.put('/api/projects/:id', asyncHandler(async (req, res) => {
       workspaceId ?? current.workspaceId,
       name ?? current.name,
       description ?? current.description,
-      code ?? current.code,
+      current.code,
       toSqlDate(deadline ?? current.deadline),
       status ?? current.status,
       req.params.id,
@@ -858,9 +883,10 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
   const project = await getProjectById(projectId);
   await assertWorkspaceTaskLimit(project.workspaceId);
 
-  const assignee = assigneeId
-    ? await getUserById(assigneeId)
-    : await findUserByNameOrAvatar(assigneeName);
+  const assignee = assigneeId ? await getUserById(assigneeId) : null;
+  if (assignee) {
+    await assertWorkspaceMember(project.workspaceId, assignee.id);
+  }
   const listId = await getListIdByName(projectId, status);
   const taskId = makeId('t');
 
@@ -871,13 +897,10 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
   );
 
   if (assignee) {
-    await assertWorkspaceMemberLimit(project.workspaceId, [assignee.id]);
     await execute(
       'INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)',
       [projectId, assignee.id],
     );
-
-    await ensureWorkspaceMembers(project.workspaceId, [assignee]);
 
     await createNotification({
       targetUserId: assignee.id,
@@ -920,6 +943,12 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
 app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
   const current = await getTaskById(req.params.id);
   const { title, description, assigneeId, priority, dueDate } = req.body;
+  const hasAssignee = Object.prototype.hasOwnProperty.call(req.body, 'assigneeId');
+  const nextAssigneeId = hasAssignee ? assigneeId : current.assigneeId;
+  const project = await getProjectById(current.projectId);
+  if (nextAssigneeId) {
+    await assertWorkspaceMember(project.workspaceId, nextAssigneeId);
+  }
 
   await execute(
     `UPDATE tasks
@@ -928,12 +957,27 @@ app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
     [
       title ?? current.title,
       description ?? current.description,
-      assigneeId ?? current.assigneeId,
+      nextAssigneeId || null,
       priority ?? current.priority,
       toSqlDate(dueDate ?? current.dueDate),
       req.params.id,
     ],
   );
+
+  if (nextAssigneeId && nextAssigneeId !== current.assigneeId) {
+    await execute(
+      'INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)',
+      [current.projectId, nextAssigneeId],
+    );
+    await createNotification({
+      targetUserId: nextAssigneeId,
+      title: 'Bạn được giao task mới',
+      message: `Task “${title ?? current.title}” đã được giao cho bạn.`,
+      type: 'TASK_ASSIGNED',
+      taskId: req.params.id,
+      projectId: current.projectId,
+    });
+  }
 
   await logTaskAction(req.params.id, req.user.id, 'TASK_UPDATED', 'Cập nhật task', `Task “${title ?? current.title}” đã được cập nhật.`);
   res.json(await getTaskById(req.params.id));
@@ -1695,7 +1739,10 @@ async function assertWorkspaceProjectLimit(workspaceId, plan) {
     [workspaceId],
   );
   if (plan.maxProjects > 0 && Number(row.count) >= plan.maxProjects) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace đã có đủ ${plan.maxProjects} dự án theo gói ${plan.name}. Hãy xóa bớt dự án cũ hoặc nâng cấp gói trước khi tạo dự án mới.`,
+    );
   }
 }
 
@@ -1709,7 +1756,10 @@ async function assertWorkspaceTaskLimit(workspaceId) {
     [workspaceId],
   );
   if (subscription.plan.maxTasks > 0 && Number(row.count) >= subscription.plan.maxTasks) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace đã có đủ ${subscription.plan.maxTasks} công việc theo gói ${subscription.plan.name}. Hãy xóa bớt công việc cũ hoặc nâng cấp gói để tạo thêm.`,
+    );
   }
 }
 
@@ -1737,21 +1787,53 @@ async function assertWorkspaceMemberLimit(workspaceId, userIds) {
     subscription.plan.maxMembers > 0 &&
     Number(row.count) + newMemberCount > subscription.plan.maxMembers
   ) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace chỉ được có tối đa ${subscription.plan.maxMembers} thành viên trong gói ${subscription.plan.name}. Hãy xóa bớt thành viên hoặc nâng cấp gói.`,
+    );
+  }
+}
+
+async function assertWorkspaceMember(workspaceId, userId) {
+  const rows = await query(
+    `SELECT 1
+     FROM workspace_members
+     WHERE workspace_id = ? AND user_id = ?
+     LIMIT 1`,
+    [workspaceId, userId],
+  );
+  if (rows.length === 0) {
+    throw httpError(
+      400,
+      'Người được chọn không thuộc workspace này. Hãy chọn một thành viên trong danh sách workspace.',
+    );
   }
 }
 
 async function assertWorkspaceMemberTotalLimit(workspaceId, memberCount) {
   const subscription = await getWorkspaceSubscription(workspaceId);
   if (subscription.plan.maxMembers > 0 && memberCount > subscription.plan.maxMembers) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace chỉ được có tối đa ${subscription.plan.maxMembers} thành viên trong gói ${subscription.plan.name}. Hãy giảm số người được chọn hoặc nâng cấp gói.`,
+    );
   }
 }
 
 async function assertWorkspaceFeature(workspaceId, featureKey) {
   const subscription = await getWorkspaceSubscription(workspaceId);
   if (!subscription.plan[featureKey]) {
-    throw httpError(403, planLockedMessage);
+    const featureNames = {
+      allowAnalytics: 'Xem báo cáo phân tích',
+      allowWipLimit: 'Giới hạn số công việc trong từng cột',
+      allowRequirementApproval: 'Gửi và duyệt yêu cầu kỹ thuật',
+      allowAttachment: 'Đính kèm tệp',
+    };
+    const featureName = featureNames[featureKey] || 'Tính năng này';
+    throw httpError(
+      403,
+      `${featureName} chưa có trong gói ${subscription.plan.name}. Hãy chọn gói phù hợp hơn để sử dụng tính năng này.`,
+    );
   }
 }
 
@@ -2181,6 +2263,39 @@ function escapeHtml(value) {
     .replaceAll("'", '&#039;');
 }
 
+async function insertProjectWithUniqueCode({
+  projectId,
+  workspaceId,
+  name,
+  description,
+  deadline,
+}) {
+  const normalizedName = String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  const prefix = (normalizedName.slice(0, 3) || 'PRJ').padEnd(3, 'X');
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const code = `${prefix}-${crypto.randomInt(100000, 1000000)}`;
+    try {
+      await execute(
+        `INSERT INTO projects (id, workspace_id, name, description, code, deadline, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
+        [projectId, workspaceId, name, description, code, toSqlDate(deadline)],
+      );
+      return code;
+    } catch (error) {
+      if (error?.code !== 'ER_DUP_ENTRY') throw error;
+    }
+  }
+
+  throw httpError(503, 'Chưa thể tạo mã dự án duy nhất. Vui lòng thử lại.');
+}
+
 function makeId(prefix) {
   return `${prefix}${Date.now().toString(36)}${crypto.randomBytes(4).toString('hex')}`;
 }
@@ -2391,6 +2506,15 @@ async function syncWorkspaceMembers(workspaceId, memberIds, ownerId) {
   const validUsers = await getUsersByIds(validIds);
   const placeholders = validIds.map(() => '?').join(',');
 
+  await execute(
+    `UPDATE tasks t
+     JOIN projects p ON p.id = t.project_id
+     SET t.assignee_id = NULL
+     WHERE p.workspace_id = ?
+       AND t.assignee_id IS NOT NULL
+       AND t.assignee_id NOT IN (${placeholders})`,
+    [workspaceId, ...validIds],
+  );
   await execute(
     `DELETE FROM project_members
      WHERE project_id IN (SELECT id FROM projects WHERE workspace_id = ?)
@@ -3196,6 +3320,19 @@ function mapWorkspace(row) {
     projectCount: Number(row.project_count || 0),
     iconText: row.icon_text || initials(row.name),
     createdAt: formatDateTime(row.created_at),
+  };
+}
+
+function mapWorkspaceMember(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    globalRole: row.role,
+    workspaceRole: row.member_role,
+    avatarText: row.avatar_text || initials(row.full_name || row.email),
+    isActive: Boolean(row.is_active),
+    isOwner: Boolean(row.is_owner),
   };
 }
 
