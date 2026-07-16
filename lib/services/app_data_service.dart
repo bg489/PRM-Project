@@ -443,6 +443,11 @@ class AppDataService {
     return _list(json).map((item) => MockProject.fromJson(item)).toList();
   }
 
+  static Future<MockProject> fetchProject(String projectId) async {
+    final json = await apiClient.get('/projects/$projectId');
+    return MockProject.fromJson(json as Map<String, dynamic>);
+  }
+
   static Future<MockProject> createProject({
     required String workspaceId,
     required String name,
@@ -582,8 +587,15 @@ class AppDataService {
     return MockTask.fromJson(json as Map<String, dynamic>);
   }
 
-  static Future<MockTask> updateTask(MockTask task) async {
-    final json = await apiClient.put('/tasks/${task.id}', body: task.toJson());
+  static Future<MockTask> updateTask(
+    MockTask task, {
+    List<Map<String, dynamic>>? checklistItems,
+    List<Map<String, dynamic>>? requirements,
+  }) async {
+    final body = <String, dynamic>{...task.toJson()};
+    if (checklistItems != null) body['checklistItems'] = checklistItems;
+    if (requirements != null) body['requirements'] = requirements;
+    final json = await apiClient.put('/tasks/${task.id}', body: body);
     return MockTask.fromJson(json as Map<String, dynamic>);
   }
 

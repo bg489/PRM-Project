@@ -187,6 +187,7 @@ class AppNotificationService {
           'TASK_ASSIGNED' => categoryTaskAssigned,
           'COMMENT_ADDED' => categoryComment,
           'APPROVAL_APPROVED' || 'APPROVAL_REJECTED' => categoryApproval,
+          'PROJECT_MEMBER_REMOVED' => categoryTaskUpdated,
           _ => categoryTaskUpdated,
         };
         await showInstantNotification(

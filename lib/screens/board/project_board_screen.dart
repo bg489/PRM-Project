@@ -255,13 +255,19 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     }
   }
 
-  void openTaskDetail(MockTask task) {
-    Navigator.push(
+  Future<void> openTaskDetail(MockTask task) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TaskDetailScreen(task: task, currentUser: widget.user),
+        builder: (_) => TaskDetailScreen(
+          task: task,
+          currentUser: widget.user,
+          workspaceId: widget.project.workspaceId,
+        ),
       ),
     );
+    if (!mounted) return;
+    await loadTasks();
   }
 
   Future<void> openCreateTaskScreen() async {

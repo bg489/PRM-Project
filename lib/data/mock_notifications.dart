@@ -56,6 +56,7 @@ const List<String> notificationTypes = [
   'DEADLINE_REMINDER',
   'APPROVAL_APPROVED',
   'APPROVAL_REJECTED',
+  'PROJECT_MEMBER_REMOVED',
   'SYSTEM',
 ];
 

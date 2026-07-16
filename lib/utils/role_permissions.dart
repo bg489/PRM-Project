@@ -25,6 +25,10 @@ class RolePermissions {
     return isAdmin(user) || isManager(user);
   }
 
+  static bool canEditTask(MockUser user) {
+    return isAdmin(user) || isManager(user);
+  }
+
   static bool canManageBoard(MockUser user) {
     return isAdmin(user) || isManager(user);
   }

@@ -187,13 +187,25 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     super.dispose();
   }
 
-  void openTaskDetail(MockTask task) {
-    Navigator.push(
+  Future<void> openTaskDetail(MockTask task) async {
+    final projectIndex = projects.indexWhere(
+      (project) => project.id == task.projectId,
+    );
+    final workspaceId = projectIndex == -1
+        ? null
+        : projects[projectIndex].workspaceId;
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TaskDetailScreen(task: task, currentUser: widget.user),
+        builder: (_) => TaskDetailScreen(
+          task: task,
+          currentUser: widget.user,
+          workspaceId: workspaceId,
+        ),
       ),
     );
+    if (!mounted) return;
+    await loadMyTasks();
   }
 
   void showMessage(String message) {

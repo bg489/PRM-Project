@@ -942,9 +942,37 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
 
 app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
   const current = await getTaskById(req.params.id);
-  const { title, description, assigneeId, priority, dueDate } = req.body;
+  const {
+    title,
+    description,
+    assigneeId,
+    priority,
+    dueDate,
+    checklistItems,
+    requirements,
+  } = req.body;
   const hasAssignee = Object.prototype.hasOwnProperty.call(req.body, 'assigneeId');
   const nextAssigneeId = hasAssignee ? assigneeId : current.assigneeId;
+  const assigneeChanged = (nextAssigneeId || null) !== (current.assigneeId || null);
+  if (assigneeChanged && req.user.role !== 'Admin' && req.user.role !== 'Manager') {
+    throw httpError(403, 'Chỉ quản lý mới có thể thay đổi người thực hiện task.');
+  }
+  const normalizedChecklistItems = checklistItems === undefined
+    ? null
+    : normalizeTaskEditableItems(checklistItems, 'checklist');
+  const normalizedRequirements = requirements === undefined
+    ? null
+    : normalizeTaskEditableItems(requirements, 'yêu cầu kỹ thuật');
+  if (
+    (normalizedChecklistItems !== null || normalizedRequirements !== null) &&
+    req.user.role !== 'Admin' &&
+    req.user.role !== 'Manager'
+  ) {
+    throw httpError(
+      403,
+      'Chỉ quản lý mới có thể thêm, sửa hoặc xóa checklist và yêu cầu kỹ thuật.',
+    );
+  }
   const project = await getProjectById(current.projectId);
   if (nextAssigneeId) {
     await assertWorkspaceMember(project.workspaceId, nextAssigneeId);
@@ -963,6 +991,13 @@ app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
       req.params.id,
     ],
   );
+
+  if (normalizedChecklistItems !== null) {
+    await syncTaskChecklistItems(req.params.id, normalizedChecklistItems);
+  }
+  if (normalizedRequirements !== null) {
+    await syncTaskRequirements(req.params.id, normalizedRequirements);
+  }
 
   if (nextAssigneeId && nextAssigneeId !== current.assigneeId) {
     await execute(
@@ -1065,6 +1100,13 @@ app.post('/api/tasks/:taskId/comments', asyncHandler(async (req, res) => {
 app.post('/api/requirements/:id/submit', asyncHandler(async (req, res) => {
   const requirement = await getRequirementRow(req.params.id);
   const project = await getProjectById(requirement.project_id);
+  const task = await getTaskById(requirement.task_id);
+  if (req.user.role === 'Member' && task.assigneeId !== req.user.id) {
+    throw httpError(
+      403,
+      'Bạn chỉ có thể gửi duyệt yêu cầu của task được giao cho mình.',
+    );
+  }
   await assertWorkspaceFeature(project.workspaceId, 'allowRequirementApproval');
   await execute(
     `UPDATE task_requirements
@@ -2491,6 +2533,120 @@ async function ensureWorkspaceMembers(workspaceId, users, ownerId = null) {
   }
 }
 
+function normalizeTaskEditableItems(items, itemLabel) {
+  if (!Array.isArray(items)) {
+    throw httpError(400, `Danh sách ${itemLabel} không hợp lệ.`);
+  }
+
+  const seenIds = new Set();
+  return items.map((item) => {
+    const source = item && typeof item === 'object' ? item : { title: item };
+    const id = source.id ? String(source.id).trim() : null;
+    const title = String(source.title || '').trim();
+    if (!title) {
+      throw httpError(400, `Nội dung ${itemLabel} không được để trống.`);
+    }
+    if (id) {
+      if (seenIds.has(id)) {
+        throw httpError(400, `Danh sách ${itemLabel} có dữ liệu bị trùng.`);
+      }
+      seenIds.add(id);
+    }
+    return { id, title };
+  });
+}
+
+async function syncTaskChecklistItems(taskId, items) {
+  const existingRows = await query(
+    'SELECT id FROM checklist_items WHERE task_id = ?',
+    [taskId],
+  );
+  const existingIds = new Set(existingRows.map((row) => String(row.id)));
+  const retainedIds = items.filter((item) => item.id).map((item) => item.id);
+
+  for (const id of retainedIds) {
+    if (!existingIds.has(id)) {
+      throw httpError(400, 'Có checklist không thuộc task này. Vui lòng tải lại.');
+    }
+  }
+
+  if (retainedIds.length === 0) {
+    await execute('DELETE FROM checklist_items WHERE task_id = ?', [taskId]);
+  } else {
+    const placeholders = retainedIds.map(() => '?').join(',');
+    await execute(
+      `DELETE FROM checklist_items
+       WHERE task_id = ? AND id NOT IN (${placeholders})`,
+      [taskId, ...retainedIds],
+    );
+  }
+
+  for (const [index, item] of items.entries()) {
+    if (item.id) {
+      await execute(
+        `UPDATE checklist_items
+         SET title = ?, position = ?
+         WHERE id = ? AND task_id = ?`,
+        [item.title, index + 1, item.id, taskId],
+      );
+    } else {
+      await execute(
+        `INSERT INTO checklist_items
+           (id, task_id, title, is_completed, position)
+         VALUES (?, ?, ?, FALSE, ?)`,
+        [makeId('ci'), taskId, item.title, index + 1],
+      );
+    }
+  }
+}
+
+async function syncTaskRequirements(taskId, items) {
+  const existingRows = await query(
+    'SELECT id FROM task_requirements WHERE task_id = ?',
+    [taskId],
+  );
+  const existingIds = new Set(existingRows.map((row) => String(row.id)));
+  const retainedIds = items.filter((item) => item.id).map((item) => item.id);
+
+  for (const id of retainedIds) {
+    if (!existingIds.has(id)) {
+      throw httpError(
+        400,
+        'Có yêu cầu kỹ thuật không thuộc task này. Vui lòng tải lại.',
+      );
+    }
+  }
+
+  if (retainedIds.length === 0) {
+    await execute('DELETE FROM task_requirements WHERE task_id = ?', [taskId]);
+  } else {
+    const placeholders = retainedIds.map(() => '?').join(',');
+    await execute(
+      `DELETE FROM task_requirements
+       WHERE task_id = ? AND id NOT IN (${placeholders})`,
+      [taskId, ...retainedIds],
+    );
+  }
+
+  for (const [index, item] of items.entries()) {
+    if (item.id) {
+      await execute(
+        `UPDATE task_requirements
+         SET title = ?, position = ?
+         WHERE id = ? AND task_id = ?`,
+        [item.title, index + 1, item.id, taskId],
+      );
+    } else {
+      await execute(
+        `INSERT INTO task_requirements
+           (id, task_id, title, status, position)
+         VALUES (?, ?, ?, 'NOT_SUBMITTED', ?)`,
+        [makeId('req'), taskId, item.title, index + 1],
+      );
+    }
+  }
+}
+
 async function syncWorkspaceMembers(workspaceId, memberIds, ownerId) {
   const selectedIds = [...new Set([
     ownerId,
@@ -2505,6 +2661,24 @@ async function syncWorkspaceMembers(workspaceId, memberIds, ownerId) {
   ].filter(Boolean).map(String))];
   const validUsers = await getUsersByIds(validIds);
   const placeholders = validIds.map(() => '?').join(',');
+
+  const removedProjectMembers = await query(
+    `SELECT pm.user_id, pm.project_id, p.name AS project_name
+     FROM project_members pm
+     JOIN projects p ON p.id = pm.project_id
+     WHERE p.workspace_id = ?
+       AND pm.user_id NOT IN (${placeholders})`,
+    [workspaceId, ...validIds],
+  );
+  for (const removedMember of removedProjectMembers) {
+    await createNotification({
+      targetUserId: removedMember.user_id,
+      title: 'Bạn đã được xóa khỏi dự án',
+      message: `Bạn không còn là thành viên của dự án “${removedMember.project_name}”. Các task đã giao cho bạn trong dự án này sẽ được chuyển về trạng thái chưa phân công.`,
+      type: 'PROJECT_MEMBER_REMOVED',
+      projectId: removedMember.project_id,
+    });
+  }
 
   await execute(
     `UPDATE tasks t

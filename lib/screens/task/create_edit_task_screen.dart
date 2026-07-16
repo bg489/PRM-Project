@@ -38,9 +38,11 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
   String selectedPriority = 'Medium';
   DateTime selectedDate = DateTime.now().add(const Duration(days: 5));
   bool isSaving = false;
+  bool isLoadingTaskItems = false;
+  String? taskItemsLoadError;
 
-  final List<String> requirements = [];
-  final List<String> checklistItems = [];
+  final List<_EditableTaskItem> requirements = [];
+  final List<_EditableTaskItem> checklistItems = [];
 
   final List<String> priorities = const ['Low', 'Medium', 'High'];
 
@@ -53,8 +55,12 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
 
     final task = widget.existingTask;
     if (task == null) {
-      requirements.add('Yêu cầu kỹ thuật từ quản lý');
-      checklistItems.add('Kiểm tra giao diện mobile');
+      requirements.add(
+        const _EditableTaskItem(title: 'Yêu cầu kỹ thuật từ quản lý'),
+      );
+      checklistItems.add(
+        const _EditableTaskItem(title: 'Kiểm tra giao diện mobile'),
+      );
       return;
     }
 
@@ -64,9 +70,61 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     selectedAssigneeAvatar = task.assigneeAvatar;
     selectedAssigneeId = task.assigneeId;
     selectedPriority = task.priority;
-    checklistItems.addAll(
-      List.generate(task.checklistTotal, (index) => 'Checklist ${index + 1}'),
-    );
+    selectedDate = _parseTaskDueDate(task);
+    isLoadingTaskItems = true;
+    loadTaskItems();
+  }
+
+  Future<void> loadTaskItems() async {
+    final task = widget.existingTask;
+    if (task == null) return;
+    if (mounted) {
+      setState(() {
+        isLoadingTaskItems = true;
+        taskItemsLoadError = null;
+      });
+    }
+
+    try {
+      final detail = await AppDataService.fetchTaskDetail(task.id);
+      if (!mounted) return;
+      setState(() {
+        requirements
+          ..clear()
+          ..addAll(
+            detail.requirements.map(
+              (item) => _EditableTaskItem(
+                id: item.id,
+                title: item.title,
+                stateLabel: item.statusLabel,
+                stateColor: _requirementStateColor(item.status),
+              ),
+            ),
+          );
+        checklistItems
+          ..clear()
+          ..addAll(
+            detail.checklistItems.map(
+              (item) => _EditableTaskItem(
+                id: item.id,
+                title: item.title,
+                stateLabel: item.isCompleted ? 'Đã hoàn thành' : 'Chưa xong',
+                stateColor: item.isCompleted
+                    ? const Color(0xFF059669)
+                    : const Color(0xFF6B7280),
+              ),
+            ),
+          );
+        isLoadingTaskItems = false;
+        taskItemsLoadError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        isLoadingTaskItems = false;
+        taskItemsLoadError = error.toString();
+      });
+    }
   }
 
   Future<void> loadAssignees() async {
@@ -118,7 +176,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     }
 
     setState(() {
-      requirements.add(value);
+      requirements.add(_EditableTaskItem(title: value));
       requirementController.clear();
     });
   }
@@ -131,9 +189,65 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
     }
 
     setState(() {
-      checklistItems.add(value);
+      checklistItems.add(_EditableTaskItem(title: value));
       checklistController.clear();
     });
+  }
+
+  Future<void> editTaskItem(
+    List<_EditableTaskItem> items,
+    int index,
+    String dialogTitle,
+  ) async {
+    final initialTitle = items[index].title;
+    final updatedTitle = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditTaskItemDialog(
+        dialogTitle: dialogTitle,
+        initialTitle: initialTitle,
+      ),
+    );
+    if (updatedTitle == null || !mounted) return;
+    if (index >= items.length) return;
+    setState(() {
+      items[index] = items[index].copyWith(title: updatedTitle);
+    });
+  }
+
+  Future<void> removeTaskItem(
+    List<_EditableTaskItem> items,
+    int index,
+    String itemLabel,
+  ) async {
+    final item = items[index];
+    if (item.id != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text('Xóa $itemLabel?'),
+            content: Text(
+              '“${item.title}” sẽ bị xóa khi bạn bấm Lưu chỉnh sửa. Trạng thái liên quan của mục này cũng sẽ bị xóa.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Giữ lại'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Xóa'),
+              ),
+            ],
+          );
+        },
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    setState(() => items.removeAt(index));
   }
 
   Future<void> pickDueDate() async {
@@ -158,6 +272,14 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
 
     if (title.isEmpty) {
       showMessage('Tiêu đề công việc không được bỏ trống');
+      return;
+    }
+    if (isEditMode && isLoadingTaskItems) {
+      showMessage('Vui lòng chờ tải checklist và yêu cầu kỹ thuật.');
+      return;
+    }
+    if (isEditMode && taskItemsLoadError != null) {
+      showMessage('Hãy tải lại dữ liệu task trước khi lưu chỉnh sửa.');
       return;
     }
 
@@ -186,11 +308,13 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                 status: widget.existingTask!.status,
                 dueDate: formatDate(selectedDate),
                 checklistDone: widget.existingTask!.checklistDone,
-                checklistTotal: checklistItems.isEmpty
-                    ? 1
-                    : checklistItems.length,
+                checklistTotal: checklistItems.length,
                 commentCount: widget.existingTask!.commentCount,
               ),
+              checklistItems: checklistItems
+                  .map((item) => item.toJson())
+                  .toList(),
+              requirements: requirements.map((item) => item.toJson()).toList(),
             )
           : await AppDataService.createTask(
               projectId: widget.projectId,
@@ -200,8 +324,8 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               assigneeName: selectedAssignee,
               priority: selectedPriority,
               dueDate: formatDate(selectedDate),
-              checklistItems: checklistItems,
-              requirements: requirements,
+              checklistItems: checklistItems.map((item) => item.title).toList(),
+              requirements: requirements.map((item) => item.title).toList(),
             );
 
       if (!mounted) return;
@@ -224,7 +348,26 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
   String formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month';
+    return '$day/$month/${date.year}';
+  }
+
+  DateTime _parseTaskDueDate(MockTask task) {
+    final raw = task.dueDateFull.isNotEmpty ? task.dueDateFull : task.dueDate;
+    final parts = raw.split('/');
+    if (parts.length >= 2) {
+      final day = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      final year = parts.length >= 3
+          ? int.tryParse(parts[2])
+          : DateTime.now().year;
+      if (day != null && month != null && year != null) {
+        final parsed = DateTime(year, month, day);
+        if (parsed.day == day && parsed.month == month && parsed.year == year) {
+          return parsed;
+        }
+      }
+    }
+    return DateTime.now().add(const Duration(days: 5));
   }
 
   void showMessage(String message) {
@@ -380,15 +523,19 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  ListTile(
-                    onTap: pickDueDate,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                  Material(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      onTap: pickDueDate,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      leading: const Icon(Icons.calendar_today_outlined),
+                      title: Text('Hạn chót: ${formatDate(selectedDate)}'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
                     ),
-                    tileColor: const Color(0xFFF3F4F6),
-                    leading: const Icon(Icons.calendar_today_outlined),
-                    title: Text('Hạn chót: ${formatDate(selectedDate)}'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
                   ),
                 ],
               ),
@@ -400,11 +547,13 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               hint: 'Thêm yêu cầu kỹ thuật',
               items: requirements,
               onAdd: addRequirement,
-              onRemove: (index) {
-                setState(() {
-                  requirements.removeAt(index);
-                });
-              },
+              onEdit: (index) =>
+                  editTaskItem(requirements, index, 'Sửa yêu cầu kỹ thuật'),
+              onRemove: (index) =>
+                  removeTaskItem(requirements, index, 'yêu cầu kỹ thuật'),
+              isLoading: isLoadingTaskItems,
+              loadError: taskItemsLoadError,
+              onRetry: loadTaskItems,
             ),
             const SizedBox(height: 16),
             _EditableListSection(
@@ -413,11 +562,13 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               hint: 'Thêm checklist',
               items: checklistItems,
               onAdd: addChecklistItem,
-              onRemove: (index) {
-                setState(() {
-                  checklistItems.removeAt(index);
-                });
-              },
+              onEdit: (index) =>
+                  editTaskItem(checklistItems, index, 'Sửa checklist'),
+              onRemove: (index) =>
+                  removeTaskItem(checklistItems, index, 'checklist'),
+              isLoading: isLoadingTaskItems,
+              loadError: taskItemsLoadError,
+              onRetry: loadTaskItems,
             ),
           ],
         ),
@@ -429,7 +580,12 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
           width: double.infinity,
           height: 54,
           child: ElevatedButton(
-            onPressed: isSaving ? null : saveTask,
+            onPressed:
+                isSaving ||
+                    (isEditMode &&
+                        (isLoadingTaskItems || taskItemsLoadError != null))
+                ? null
+                : saveTask,
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF7C3AED),
               foregroundColor: Colors.white,
@@ -438,7 +594,11 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
               ),
             ),
             child: Text(
-              isSaving
+              isEditMode && taskItemsLoadError != null
+                  ? 'Hãy tải lại dữ liệu'
+                  : isEditMode && isLoadingTaskItems
+                  ? 'Đang tải checklist & yêu cầu...'
+                  : isSaving
                   ? 'Đang lưu...'
                   : isEditMode
                   ? 'Lưu chỉnh sửa'
@@ -465,6 +625,15 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
         borderSide: BorderSide.none,
       ),
     );
+  }
+
+  Color _requirementStateColor(String status) {
+    return switch (status) {
+      'APPROVED' => const Color(0xFF059669),
+      'REJECTED' => const Color(0xFFDC2626),
+      'WAITING' => const Color(0xFFD97706),
+      _ => const Color(0xFF6B7280),
+    };
   }
 
   String _priorityLabel(String priority) {
@@ -610,13 +779,113 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+class _EditableTaskItem {
+  final String? id;
+  final String title;
+  final String? stateLabel;
+  final Color? stateColor;
+
+  const _EditableTaskItem({
+    this.id,
+    required this.title,
+    this.stateLabel,
+    this.stateColor,
+  });
+
+  _EditableTaskItem copyWith({String? title}) {
+    return _EditableTaskItem(
+      id: id,
+      title: title ?? this.title,
+      stateLabel: stateLabel,
+      stateColor: stateColor,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {if (id != null) 'id': id, 'title': title};
+  }
+}
+
+class _EditTaskItemDialog extends StatefulWidget {
+  final String dialogTitle;
+  final String initialTitle;
+
+  const _EditTaskItemDialog({
+    required this.dialogTitle,
+    required this.initialTitle,
+  });
+
+  @override
+  State<_EditTaskItemDialog> createState() => _EditTaskItemDialogState();
+}
+
+class _EditTaskItemDialogState extends State<_EditTaskItemDialog> {
+  late final TextEditingController controller;
+  late final FocusNode focusNode;
+  String? errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController(text: widget.initialTitle);
+    focusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    focusNode.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    final value = controller.text.trim();
+    if (value.isEmpty) {
+      setState(() => errorText = 'Nội dung không được để trống');
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.dialogTitle),
+      content: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: true,
+        maxLines: 2,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => submit(),
+        decoration: InputDecoration(
+          hintText: 'Nhập nội dung mới',
+          errorText: errorText,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(onPressed: submit, child: const Text('Lưu')),
+      ],
+    );
+  }
+}
+
 class _EditableListSection extends StatelessWidget {
   final String title;
   final TextEditingController controller;
   final String hint;
-  final List<String> items;
+  final List<_EditableTaskItem> items;
   final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
+  final Future<void> Function(int index) onEdit;
+  final Future<void> Function(int index) onRemove;
+  final bool isLoading;
+  final String? loadError;
+  final VoidCallback onRetry;
 
   const _EditableListSection({
     required this.title,
@@ -624,7 +893,11 @@ class _EditableListSection extends StatelessWidget {
     required this.hint,
     required this.items,
     required this.onAdd,
+    required this.onEdit,
     required this.onRemove,
+    required this.isLoading,
+    required this.loadError,
+    required this.onRetry,
   });
 
   @override
@@ -638,6 +911,8 @@ class _EditableListSection extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  enabled: !isLoading && loadError == null,
+                  onSubmitted: (_) => onAdd(),
                   decoration: InputDecoration(
                     hintText: hint,
                     filled: true,
@@ -651,13 +926,53 @@ class _EditableListSection extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               IconButton.filled(
-                onPressed: onAdd,
+                tooltip: 'Thêm mục mới',
+                onPressed: isLoading || loadError != null ? null : onAdd,
                 icon: const Icon(Icons.add_rounded),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          if (items.isEmpty)
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 10),
+                  Text('Đang tải dữ liệu hiện có...'),
+                ],
+              ),
+            )
+          else if (loadError != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Không thể tải dữ liệu. Hãy thử lại để tránh làm mất các mục cũ.',
+                      style: TextStyle(
+                        color: Color(0xFF991B1B),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+                ],
+              ),
+            )
+          else if (items.isEmpty)
             const Text(
               'Chưa có dữ liệu',
               style: TextStyle(
@@ -667,14 +982,57 @@ class _EditableListSection extends StatelessWidget {
             )
           else
             ...List.generate(items.length, (index) {
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(radius: 14, child: Text('${index + 1}')),
-                title: Text(items[index]),
-                trailing: IconButton(
-                  onPressed: () => onRemove(index),
-                  icon: const Icon(Icons.close_rounded),
+              final item = items[index];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.fromLTRB(10, 7, 4, 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(radius: 14, child: Text('${index + 1}')),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              color: Color(0xFF111827),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (item.stateLabel != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              item.stateLabel!,
+                              style: TextStyle(
+                                color:
+                                    item.stateColor ?? const Color(0xFF6B7280),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Sửa nội dung',
+                      onPressed: () => onEdit(index),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: 'Xóa mục',
+                      onPressed: () => onRemove(index),
+                      color: const Color(0xFFDC2626),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 21),
+                    ),
+                  ],
                 ),
               );
             }),
