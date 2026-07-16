@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const mysql = require('mysql2/promise');
+const { sendTransactionalEmail } = require('./email-service');
 
 loadEnv();
 
@@ -2235,25 +2236,7 @@ async function sendRegistrationVerificationEmail({
   otp,
   verificationLink,
 }) {
-  if (!process.env.SMTP_HOST) {
-    console.error('SMTP_HOST is not configured; verification email was not sent.');
-    return false;
-  }
-
   try {
-    const nodemailer = require('nodemailer');
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: process.env.SMTP_USER
-        ? {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASSWORD || '',
-          }
-        : undefined,
-    });
-
     const safeFullName = escapeHtml(fullName);
     const safeOtp = escapeHtml(otp);
     const safeVerificationLink = escapeHtml(verificationLink);
@@ -2289,10 +2272,7 @@ async function sendRegistrationVerificationEmail({
         ? `Xin chào ${fullName}. Link xác thực: ${verificationLink}`
         : `Xin chào ${fullName}. OTP: ${otp}. Link xác thực: ${verificationLink}`;
 
-    await transporter.sendMail({
-      from:
-        process.env.EMAIL_FROM ||
-        'Productivity Manager <no-reply@example.com>',
+    await sendTransactionalEmail({
       to: email,
       subject: 'Xác thực đăng ký Productivity Manager',
       text: textContent,

@@ -81,11 +81,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => isLoading = false);
-      showMessage(
-        error is ApiException && error.statusCode == 409
-            ? 'Email này đã tồn tại'
-            : 'Không thể gửi xác thực: $error',
-      );
+      if (error is ApiException && error.statusCode == 409) {
+        showMessage('Email này đã tồn tại');
+      } else if (error is ApiException && error.statusCode == 503) {
+        showMessage(
+          'Dịch vụ gửi email đang tạm thời gián đoạn. Vui lòng thử lại sau.',
+        );
+      } else if (error is ApiException && error.statusCode == 408) {
+        showMessage(error.message);
+      } else {
+        showMessage('Không thể gửi xác thực: $error');
+      }
     }
   }
 
@@ -220,7 +226,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.07),
+                        color: Colors.black.withValues(alpha: 0.07),
                         blurRadius: 24,
                         offset: const Offset(0, 12),
                       ),
@@ -309,7 +315,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-          value: verificationMethod,
+          initialValue: verificationMethod,
           decoration: inputDecoration(
             label: 'Phương thức xác thực',
             icon: Icons.verified_user_outlined,
