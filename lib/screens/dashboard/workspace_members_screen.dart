@@ -157,7 +157,7 @@ class _WorkspaceMembersScreenState extends State<WorkspaceMembersScreen> {
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
               ),
             ),
           ),
@@ -281,7 +281,7 @@ class _MemberSummaryCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
               ),
               borderRadius: BorderRadius.circular(19),
             ),
@@ -342,7 +342,7 @@ class _WorkspaceMemberCard extends StatelessWidget {
   }
 
   Color get roleColor {
-    if (member.isOwner) return const Color(0xFF7C3AED);
+    if (member.isOwner) return const Color(0xFF4F46E5);
     if (member.workspaceRole.toLowerCase() == 'manager') {
       return const Color(0xFF2563EB);
     }
@@ -358,7 +358,7 @@ class _WorkspaceMemberCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isCurrentUser
-              ? const Color(0xFF8B5CF6)
+              ? const Color(0xFF6366F1)
               : const Color(0xFFE5E7EB),
           width: isCurrentUser ? 1.4 : 1,
         ),
@@ -395,7 +395,7 @@ class _WorkspaceMemberCard extends StatelessWidget {
                     ),
                     if (isCurrentUser) ...[
                       const SizedBox(width: 7),
-                      const _SmallPill(label: 'Bạn', color: Color(0xFF7C3AED)),
+                      const _SmallPill(label: 'Bạn', color: Color(0xFF4F46E5)),
                     ],
                   ],
                 ),
@@ -495,13 +495,13 @@ class _CountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDE9FE),
+        color: const Color(0xFFE0E7FF),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: Color(0xFF6D28D9),
+          color: Color(0xFF4338CA),
           fontWeight: FontWeight.w900,
         ),
       ),

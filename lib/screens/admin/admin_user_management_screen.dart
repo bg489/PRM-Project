@@ -137,7 +137,7 @@ class _AdminUserManagementScreenState extends State<AdminUserManagementScreen> {
                           label: 'Admin',
                           value: '$adminUsers',
                           icon: Icons.admin_panel_settings_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Member',
@@ -298,7 +298,7 @@ class _UserAdminCard extends StatelessWidget {
   Color _roleColor(String role) {
     switch (role) {
       case 'Admin':
-        return const Color(0xFF7C3AED);
+        return const Color(0xFF4F46E5);
       case 'Manager':
         return const Color(0xFFF59E0B);
       default:

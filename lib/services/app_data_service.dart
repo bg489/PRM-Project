@@ -817,6 +817,16 @@ class AppDataService {
     return ChatMessage.fromJson(json as Map<String, dynamic>);
   }
 
+  static Future<void> updateChatTyping({
+    required String conversationId,
+    required bool isTyping,
+  }) async {
+    await apiClient.post(
+      '/chat/conversations/$conversationId/typing',
+      body: {'isTyping': isTyping},
+    );
+  }
+
   static Future<void> markConversationRead(String conversationId) async {
     await apiClient.patch('/chat/conversations/$conversationId/read');
   }

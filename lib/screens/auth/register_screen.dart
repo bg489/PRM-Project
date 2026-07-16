@@ -180,7 +180,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   height: 72,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                      colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                     ),
                     borderRadius: BorderRadius.circular(22),
                   ),
@@ -395,18 +395,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFF5F3FF),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFDDD6FE)),
+              border: Border.all(color: const Color(0xFFC7D2FE)),
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.open_in_new_rounded, color: Color(0xFF7C3AED)),
+                Icon(Icons.open_in_new_rounded, color: Color(0xFF4F46E5)),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Mở email, bấm nút xác thực trong thư rồi quay lại ứng dụng để đăng nhập.',
                     style: TextStyle(
-                      color: Color(0xFF5B21B6),
+                      color: Color(0xFF3730A3),
                       fontWeight: FontWeight.w700,
                       height: 1.45,
                     ),
@@ -524,7 +524,7 @@ class _PrimaryButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF7C3AED),
+          backgroundColor: const Color(0xFF4F46E5),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

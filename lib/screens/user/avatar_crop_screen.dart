@@ -146,7 +146,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                 : const Icon(Icons.crop_rounded),
             label: Text(isCropping ? 'Đang cắt ảnh...' : 'Cắt ảnh 1:1'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -174,7 +174,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),

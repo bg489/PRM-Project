@@ -6,6 +6,8 @@ import '../../data/chat_models.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/search_utils.dart';
 import 'conversation_screen.dart';
 
@@ -24,6 +26,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   List<MockWorkspace> workspaces = const [];
   List<MockUser> users = const [];
   Timer? pollingTimer;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
   String selectedWorkspace = 'all';
   String selectedType = 'all';
   String selectedSort = 'recent';
@@ -33,8 +36,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void initState() {
     super.initState();
     loadData();
+    unawaited(appRealtimeService.connect(widget.currentUser.id));
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'chat.message.created' ||
+          event.type == 'chat.conversation.created') {
+        unawaited(loadConversations(silent: true));
+      }
+    });
     pollingTimer = Timer.periodic(
-      const Duration(seconds: 3),
+      const Duration(seconds: 30),
       (_) => loadConversations(silent: true),
     );
   }
@@ -42,6 +52,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   void dispose() {
     pollingTimer?.cancel();
+    realtimeSubscription?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -199,16 +210,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final visible = visibleConversations;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       floatingActionButton: FloatingActionButton(
         onPressed: openCreateChatSheet,
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_comment_rounded),
       ),
       appBar: AppBar(
         title: const Text('Tin nhắn'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
       ),
       body: isLoading
@@ -249,11 +259,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   const SizedBox(height: 18),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Cuộc trò chuyện',
                           style: TextStyle(
-                            color: Color(0xFF111827),
+                            color: context.appTextColor,
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                           ),
@@ -262,7 +272,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       Text(
                         '${visible.length}',
                         style: const TextStyle(
-                          color: Color(0xFF7C3AED),
+                          color: Color(0xFF4F46E5),
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -312,7 +322,7 @@ class _FilterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+      decoration: _cardDecoration(context),
       child: Column(
         children: [
           TextField(
@@ -388,7 +398,6 @@ class _FilterCard extends StatelessWidget {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: const Color(0xFFF3F4F6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -411,12 +420,12 @@ class _ConversationTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
-        decoration: _cardDecoration(),
+        decoration: _cardDecoration(context),
         child: Row(
           children: [
             CircleAvatar(
               radius: 25,
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               child: Text(
                 conversation.avatarText,
                 style: const TextStyle(
@@ -436,8 +445,8 @@ class _ConversationTile extends StatelessWidget {
                         child: Text(
                           conversation.title,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF111827),
+                          style: TextStyle(
+                            color: context.appTextColor,
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
                           ),
@@ -469,8 +478,8 @@ class _ConversationTile extends StatelessWidget {
                     conversation.lastMessage?.content ?? 'Chưa có tin nhắn',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF6B7280),
+                    style: TextStyle(
+                      color: context.appMutedTextColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -552,9 +561,9 @@ class _CreateChatSheetState extends State<_CreateChatSheet> {
         20,
         MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(28),
           topRight: Radius.circular(28),
         ),
@@ -575,11 +584,11 @@ class _CreateChatSheetState extends State<_CreateChatSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Tạo cuộc trò chuyện',
                     style: TextStyle(
-                      color: Color(0xFF111827),
+                      color: context.appTextColor,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                     ),
@@ -699,7 +708,7 @@ class _CreateChatSheetState extends State<_CreateChatSheet> {
                   icon: const Icon(Icons.groups_rounded),
                   label: const Text('Tạo nhóm chat'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF7C3AED),
+                    backgroundColor: const Color(0xFF4F46E5),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -718,7 +727,6 @@ class _CreateChatSheetState extends State<_CreateChatSheet> {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: const Color(0xFFF3F4F6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -737,13 +745,13 @@ class _MiniBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDE9FE),
+        color: const Color(0xFFE0E7FF),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: Color(0xFF6D28D9),
+          color: Color(0xFF4338CA),
           fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
@@ -759,12 +767,12 @@ class _EmptyChatState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: _cardDecoration(),
-      child: const Text(
+      decoration: _cardDecoration(context),
+      child: Text(
         'Chưa có cuộc trò chuyện phù hợp. Bấm + để nhắn cá nhân hoặc tạo nhóm theo workspace.',
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Color(0xFF6B7280),
+          color: context.appMutedTextColor,
           fontWeight: FontWeight.w800,
           height: 1.4,
         ),
@@ -773,13 +781,15 @@ class _EmptyChatState extends StatelessWidget {
   }
 }
 
-BoxDecoration _cardDecoration() {
+BoxDecoration _cardDecoration(BuildContext context) {
   return BoxDecoration(
-    color: Colors.white,
+    color: context.appSurface,
     borderRadius: BorderRadius.circular(22),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.055),
+        color: Colors.black.withValues(
+          alpha: context.isDarkMode ? 0.22 : 0.055,
+        ),
         blurRadius: 16,
         offset: const Offset(0, 7),
       ),

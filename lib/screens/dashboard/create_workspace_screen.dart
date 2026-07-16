@@ -261,7 +261,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             ),
             label: Text(buttonLabel),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -306,7 +306,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -389,12 +389,12 @@ class _PreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withOpacity(0.22),
+            color: const Color(0xFF4F46E5).withOpacity(0.22),
             blurRadius: 18,
             offset: const Offset(0, 9),
           ),
@@ -564,7 +564,7 @@ class _MemberPicker extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: isSelected
-                      ? const Color(0xFFC4B5FD)
+                      ? const Color(0xFFA5B4FC)
                       : const Color(0xFFE5E7EB),
                 ),
               ),
@@ -582,9 +582,9 @@ class _MemberPicker extends StatelessWidget {
                         onChanged();
                       },
                 controlAffinity: ListTileControlAffinity.trailing,
-                activeColor: const Color(0xFF7C3AED),
+                activeColor: const Color(0xFF4F46E5),
                 secondary: CircleAvatar(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   child: Text(user.avatarText),
                 ),
@@ -627,12 +627,12 @@ class _CountChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: const Color(0xFF7C3AED)),
+          Icon(icon, size: 15, color: const Color(0xFF4F46E5)),
           const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
-              color: Color(0xFF6D28D9),
+              color: Color(0xFF4338CA),
               fontWeight: FontWeight.w800,
               fontSize: 12,
             ),
@@ -674,7 +674,7 @@ class _FormCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -741,7 +741,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF7C3AED)),
+        Icon(icon, color: const Color(0xFF4F46E5)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

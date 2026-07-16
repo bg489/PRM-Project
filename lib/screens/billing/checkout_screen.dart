@@ -151,7 +151,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: const Text('Thanh toán VNPay'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -178,8 +178,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 icon: const Icon(Icons.receipt_long_rounded),
                 label: Text(order == null ? 'Mở QR VNPay' : 'Mở lại QR VNPay'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF7C3AED),
-                  side: const BorderSide(color: Color(0xFF7C3AED)),
+                  foregroundColor: const Color(0xFF4F46E5),
+                  side: const BorderSide(color: Color(0xFF4F46E5)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -204,7 +204,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     : const Icon(Icons.verified_rounded),
                 label: const Text('Kiểm tra kết quả thanh toán'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

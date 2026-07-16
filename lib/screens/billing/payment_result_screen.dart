@@ -101,7 +101,7 @@ class PaymentResultScreen extends StatelessWidget {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isSuccess
-                        ? const Color(0xFF7C3AED)
+                        ? const Color(0xFF4F46E5)
                         : const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(

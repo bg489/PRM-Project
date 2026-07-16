@@ -119,14 +119,14 @@ class _AdminWorkspaceManagementScreenState
     final iconController = TextEditingController(
       text: workspace?.iconText ?? 'WS',
     );
+    var isSaving = false;
 
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) {
-        var isSaving = false;
-        return StatefulBuilder(
+        final form = StatefulBuilder(
           builder: (context, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
@@ -290,7 +290,7 @@ class _AdminWorkspaceManagementScreenState
                             isEditMode ? 'Lưu thay đổi' : 'Tạo workspace',
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
+                            backgroundColor: const Color(0xFF4F46E5),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -308,12 +308,14 @@ class _AdminWorkspaceManagementScreenState
             );
           },
         );
+        return _WorkspaceFormControllerOwner(
+          nameController: nameController,
+          descriptionController: descriptionController,
+          iconController: iconController,
+          child: form,
+        );
       },
     );
-
-    nameController.dispose();
-    descriptionController.dispose();
-    iconController.dispose();
   }
 
   Future<void> deleteWorkspace(MockWorkspace workspace) async {
@@ -396,7 +398,7 @@ class _AdminWorkspaceManagementScreenState
                 children: [
                   CircleAvatar(
                     radius: 34,
-                    backgroundColor: const Color(0xFF7C3AED),
+                    backgroundColor: const Color(0xFF4F46E5),
                     child: Text(
                       workspace.iconText,
                       style: const TextStyle(
@@ -439,7 +441,7 @@ class _AdminWorkspaceManagementScreenState
                         label: 'Dự án',
                         value: '${workspaceProjects.length}',
                         icon: Icons.folder_open_outlined,
-                        color: const Color(0xFF7C3AED),
+                        color: const Color(0xFF4F46E5),
                       ),
                     ],
                   ),
@@ -467,7 +469,7 @@ class _AdminWorkspaceManagementScreenState
                             children: [
                               const Icon(
                                 Icons.folder_open_rounded,
-                                color: Color(0xFF7C3AED),
+                                color: Color(0xFF4F46E5),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -509,7 +511,7 @@ class _AdminWorkspaceManagementScreenState
       icon: Icons.workspaces_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: () => openWorkspaceForm(),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -536,7 +538,7 @@ class _AdminWorkspaceManagementScreenState
                           label: 'Workspace',
                           value: '${workspaces.length}',
                           icon: Icons.workspaces_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Thành viên',
@@ -611,6 +613,38 @@ class _AdminWorkspaceManagementScreenState
   }
 }
 
+class _WorkspaceFormControllerOwner extends StatefulWidget {
+  final TextEditingController nameController;
+  final TextEditingController descriptionController;
+  final TextEditingController iconController;
+  final Widget child;
+
+  const _WorkspaceFormControllerOwner({
+    required this.nameController,
+    required this.descriptionController,
+    required this.iconController,
+    required this.child,
+  });
+
+  @override
+  State<_WorkspaceFormControllerOwner> createState() =>
+      _WorkspaceFormControllerOwnerState();
+}
+
+class _WorkspaceFormControllerOwnerState
+    extends State<_WorkspaceFormControllerOwner> {
+  @override
+  void dispose() {
+    widget.nameController.dispose();
+    widget.descriptionController.dispose();
+    widget.iconController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _WorkspaceFilterPanel extends StatelessWidget {
   final TextEditingController searchController;
   final String selectedProjectCountFilter;
@@ -643,7 +677,7 @@ class _WorkspaceFilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedProjectCountFilter,
+            initialValue: selectedProjectCountFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo số project',
               icon: Icons.filter_list_rounded,
@@ -663,7 +697,7 @@ class _WorkspaceFilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedSort,
+            initialValue: selectedSort,
             decoration: adminInputDecoration(
               label: 'Sắp xếp workspace',
               icon: Icons.sort_by_alpha_rounded,
@@ -722,7 +756,7 @@ class _WorkspaceAdminCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: const Color(0xFF7C3AED),
+                backgroundColor: const Color(0xFF4F46E5),
                 child: Text(
                   workspace.iconText,
                   style: const TextStyle(

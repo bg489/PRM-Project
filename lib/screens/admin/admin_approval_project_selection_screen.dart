@@ -145,7 +145,7 @@ class _AdminApprovalProjectSelectionScreenState
                           label: 'Project',
                           value: '${projects.length}',
                           icon: Icons.folder_open_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Chờ duyệt',
@@ -260,7 +260,7 @@ class _ApprovalProjectCard extends StatelessWidget {
               children: [
                 const CircleAvatar(
                   radius: 28,
-                  backgroundColor: Color(0xFF7C3AED),
+                  backgroundColor: Color(0xFF4F46E5),
                   child: Icon(Icons.folder_open_rounded, color: Colors.white),
                 ),
                 const SizedBox(width: 13),
@@ -353,7 +353,7 @@ class _ApprovalProjectCard extends StatelessWidget {
                 icon: const Icon(Icons.fact_check_rounded),
                 label: const Text('Mở danh sách duyệt'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

@@ -201,7 +201,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                                 children: [
                                   const Icon(
                                     Icons.calendar_today_outlined,
-                                    color: Color(0xFF7C3AED),
+                                    color: Color(0xFF4F46E5),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -271,7 +271,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
             icon: const Icon(Icons.add_rounded),
             label: const Text('Tạo dự án'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -315,7 +315,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -387,12 +387,12 @@ class _PreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withOpacity(0.22),
+            color: const Color(0xFF4F46E5).withOpacity(0.22),
             blurRadius: 18,
             offset: const Offset(0, 9),
           ),
@@ -484,7 +484,7 @@ class _FormCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -551,7 +551,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF7C3AED)),
+        Icon(icon, color: const Color(0xFF4F46E5)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

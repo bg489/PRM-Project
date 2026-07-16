@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../data/chat_models.dart';
 import '../../data/mock_users.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
+import '../../utils/app_theme.dart';
 
 class ConversationScreen extends StatefulWidget {
   final MockUser currentUser;
@@ -25,15 +27,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final ScrollController scrollController = ScrollController();
   List<ChatMessage> messages = const [];
   Timer? pollingTimer;
+  Timer? typingStopTimer;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
+  final Map<String, String> typingUsers = {};
+  final Map<String, Timer> typingExpiryTimers = {};
   bool isLoading = true;
   bool isSending = false;
+  bool hasSentTyping = false;
 
   @override
   void initState() {
     super.initState();
     loadMessages();
+    realtimeSubscription = appRealtimeService.events.listen(
+      handleRealtimeEvent,
+    );
     pollingTimer = Timer.periodic(
-      const Duration(seconds: 2),
+      const Duration(seconds: 30),
       (_) => loadMessages(silent: true),
     );
   }
@@ -41,9 +51,96 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     pollingTimer?.cancel();
+    typingStopTimer?.cancel();
+    realtimeSubscription?.cancel();
+    for (final timer in typingExpiryTimers.values) {
+      timer.cancel();
+    }
+    if (hasSentTyping) {
+      unawaited(sendTypingState(false));
+    }
     messageController.dispose();
     scrollController.dispose();
     super.dispose();
+  }
+
+  void handleRealtimeEvent(RealtimeEvent event) {
+    final conversationId = event.data['conversationId']?.toString();
+    if (conversationId != widget.conversation.id) return;
+
+    if (event.type == 'chat.message.created') {
+      final message = ChatMessage.fromJson(event.data);
+      if (messages.any((item) => item.id == message.id)) return;
+      if (!mounted) return;
+      setState(() {
+        messages = [...messages, message];
+        isLoading = false;
+        typingUsers.remove(message.senderId);
+      });
+      typingExpiryTimers.remove(message.senderId)?.cancel();
+      unawaited(AppDataService.markConversationRead(widget.conversation.id));
+      scrollToBottom();
+      return;
+    }
+
+    if (event.type == 'chat.typing') {
+      final userId = event.data['userId']?.toString() ?? '';
+      final userName = event.data['userName']?.toString() ?? 'Thành viên';
+      final isTyping = event.data['isTyping'] == true;
+      if (userId.isEmpty || userId == widget.currentUser.id || !mounted) return;
+
+      typingExpiryTimers.remove(userId)?.cancel();
+      setState(() {
+        if (isTyping) {
+          typingUsers[userId] = userName;
+        } else {
+          typingUsers.remove(userId);
+        }
+      });
+
+      if (isTyping) {
+        typingExpiryTimers[userId] = Timer(const Duration(seconds: 3), () {
+          if (!mounted) return;
+          setState(() => typingUsers.remove(userId));
+          typingExpiryTimers.remove(userId);
+        });
+      }
+    }
+  }
+
+  void handleTypingChanged(String value) {
+    typingStopTimer?.cancel();
+    if (value.trim().isEmpty) {
+      unawaited(sendTypingState(false));
+      return;
+    }
+
+    if (!hasSentTyping) unawaited(sendTypingState(true));
+    typingStopTimer = Timer(
+      const Duration(milliseconds: 900),
+      () => unawaited(sendTypingState(false)),
+    );
+  }
+
+  Future<void> sendTypingState(bool isTyping) async {
+    if (hasSentTyping == isTyping) return;
+    hasSentTyping = isTyping;
+    try {
+      await AppDataService.updateChatTyping(
+        conversationId: widget.conversation.id,
+        isTyping: isTyping,
+      );
+    } catch (_) {
+      if (isTyping) hasSentTyping = false;
+    }
+  }
+
+  String get typingLabel {
+    final names = typingUsers.values.toList();
+    if (names.isEmpty) return '';
+    if (names.length == 1) return '${names.first} đang nhập...';
+    if (names.length == 2) return '${names.join(' và ')} đang nhập...';
+    return '${names.take(2).join(', ')} và ${names.length - 2} người khác đang nhập...';
   }
 
   Future<void> loadMessages({bool silent = false}) async {
@@ -68,6 +165,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Future<void> sendMessage() async {
     final content = messageController.text.trim();
     if (content.isEmpty || isSending) return;
+
+    typingStopTimer?.cancel();
+    unawaited(sendTypingState(false));
 
     setState(() {
       isSending = true;
@@ -113,9 +213,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         title: Row(
           children: [
@@ -158,11 +257,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : messages.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Chưa có tin nhắn. Hãy mở lời nhẹ một câu.',
                       style: TextStyle(
-                        color: Color(0xFF6B7280),
+                        color: context.appMutedTextColor,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -178,11 +277,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     },
                   ),
           ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: typingUsers.isEmpty
+                ? const SizedBox(height: 4)
+                : Container(
+                    key: ValueKey(typingLabel),
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
+                    child: Text(
+                      typingLabel,
+                      style: const TextStyle(
+                        color: Color(0xFF4F46E5),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+          ),
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              color: context.appSurface,
+              border: Border(top: BorderSide(color: context.appBorderColor)),
             ),
             child: Row(
               children: [
@@ -194,12 +312,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     decoration: InputDecoration(
                       hintText: 'Nhập tin nhắn...',
                       filled: true,
-                      fillColor: const Color(0xFFF3F4F6),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(18),
                         borderSide: BorderSide.none,
                       ),
                     ),
+                    onChanged: handleTypingChanged,
                     onSubmitted: (_) => sendMessage(),
                   ),
                 ),
@@ -238,7 +356,7 @@ class _MessageBubble extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isMine ? const Color(0xFF7C3AED) : Colors.white,
+          color: isMine ? const Color(0xFF4F46E5) : context.appSurfaceContainer,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
@@ -247,7 +365,9 @@ class _MessageBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(
+                alpha: context.isDarkMode ? 0.2 : 0.04,
+              ),
               blurRadius: 12,
               offset: const Offset(0, 6),
             ),
@@ -262,7 +382,7 @@ class _MessageBubble extends StatelessWidget {
               Text(
                 message.senderName,
                 style: const TextStyle(
-                  color: Color(0xFF7C3AED),
+                  color: Color(0xFF4F46E5),
                   fontWeight: FontWeight.w900,
                   fontSize: 12,
                 ),
@@ -271,7 +391,7 @@ class _MessageBubble extends StatelessWidget {
             Text(
               message.content,
               style: TextStyle(
-                color: isMine ? Colors.white : const Color(0xFF111827),
+                color: isMine ? Colors.white : context.appTextColor,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
               ),
@@ -280,7 +400,7 @@ class _MessageBubble extends StatelessWidget {
             Text(
               message.time,
               style: TextStyle(
-                color: isMine ? Colors.white70 : const Color(0xFF9CA3AF),
+                color: isMine ? Colors.white70 : context.appMutedTextColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),

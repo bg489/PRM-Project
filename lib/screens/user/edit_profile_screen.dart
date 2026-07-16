@@ -279,7 +279,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 : const Icon(Icons.save_rounded),
             label: Text(isSaving ? 'Đang lưu...' : 'Lưu hồ sơ'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -323,7 +323,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -399,12 +399,12 @@ class _ProfilePreviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withOpacity(0.22),
+            color: const Color(0xFF4F46E5).withOpacity(0.22),
             blurRadius: 18,
             offset: const Offset(0, 9),
           ),
@@ -454,7 +454,7 @@ class _ProfilePreviewCard extends StatelessWidget {
                     ),
                     child: const Icon(
                       Icons.camera_alt_rounded,
-                      color: Color(0xFF7C3AED),
+                      color: Color(0xFF4F46E5),
                       size: 19,
                     ),
                   ),
@@ -560,7 +560,7 @@ class _FormCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(

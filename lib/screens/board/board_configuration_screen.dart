@@ -103,42 +103,16 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
   }
 
   Future<void> addColumn() async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text('Thêm cột mới'),
-          content: TextField(
-            controller: controller,
-            decoration: adminInputDecoration(
-              label: 'Tên cột',
-              icon: Icons.view_column_outlined,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isEmpty) return;
-                Navigator.pop(dialogContext, value);
-              },
-              child: const Text('Thêm'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const BoardColumnNameDialog(
+        title: 'Thêm cột mới',
+        confirmLabel: 'Thêm',
+        icon: Icons.view_column_outlined,
+      ),
     );
-    controller.dispose();
 
-    if (name == null || name.isEmpty) return;
+    if (name == null || !mounted) return;
 
     try {
       final savedList = await AppDataService.createTaskList(
@@ -160,42 +134,18 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
   }
 
   Future<void> renameColumn(int index) async {
-    final controller = TextEditingController(text: columns[index].name);
+    final currentName = columns[index].name;
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text('Đổi tên cột'),
-          content: TextField(
-            controller: controller,
-            decoration: adminInputDecoration(
-              label: 'Tên cột',
-              icon: Icons.edit_rounded,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final value = controller.text.trim();
-                if (value.isEmpty) return;
-                Navigator.pop(dialogContext, value);
-              },
-              child: const Text('Lưu'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => BoardColumnNameDialog(
+        title: 'Đổi tên cột',
+        confirmLabel: 'Lưu',
+        icon: Icons.edit_rounded,
+        initialName: currentName,
+      ),
     );
-    controller.dispose();
 
-    if (name == null || name.isEmpty) return;
+    if (name == null || !mounted || index >= columns.length) return;
 
     final oldColumn = columns[index];
     final updatedColumn = oldColumn.copyWith(name: name);
@@ -320,7 +270,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
       icon: Icons.tune_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: addColumn,
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -373,7 +323,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                               label: 'Tổng cột',
                               value: '${columns.length}',
                               icon: Icons.view_column_rounded,
-                              color: const Color(0xFF7C3AED),
+                              color: const Color(0xFF4F46E5),
                             ),
                             AdminStat(
                               label: 'WIP bật',
@@ -420,9 +370,8 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: columns.length,
-                            onReorder: (oldIndex, newIndex) {
+                            onReorderItem: (oldIndex, newIndex) {
                               setState(() {
-                                if (newIndex > oldIndex) newIndex -= 1;
                                 final item = columns.removeAt(oldIndex);
                                 columns.insert(newIndex, item);
                               });
@@ -478,7 +427,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                     : const Icon(Icons.save_rounded),
                 label: Text(isSaving ? 'Đang lưu...' : 'Lưu cấu hình'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -493,6 +442,87 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class BoardColumnNameDialog extends StatefulWidget {
+  final String title;
+  final String confirmLabel;
+  final IconData icon;
+  final String initialName;
+
+  const BoardColumnNameDialog({
+    super.key,
+    required this.title,
+    required this.confirmLabel,
+    required this.icon,
+    this.initialName = '',
+  });
+
+  @override
+  State<BoardColumnNameDialog> createState() => _BoardColumnNameDialogState();
+}
+
+class _BoardColumnNameDialogState extends State<BoardColumnNameDialog> {
+  late final TextEditingController nameController;
+  late final FocusNode nameFocusNode;
+  String? errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    nameController = TextEditingController(text: widget.initialName);
+    nameFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    nameFocusNode.dispose();
+    nameController.dispose();
+    super.dispose();
+  }
+
+  void close() {
+    nameFocusNode.unfocus();
+    Navigator.of(context).pop();
+  }
+
+  void submit() {
+    final name = nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => errorText = 'Vui lòng nhập tên cột');
+      nameFocusNode.requestFocus();
+      return;
+    }
+
+    nameFocusNode.unfocus();
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(widget.title),
+      content: TextField(
+        controller: nameController,
+        focusNode: nameFocusNode,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (errorText != null) setState(() => errorText = null);
+        },
+        onSubmitted: (_) => submit(),
+        decoration: adminInputDecoration(
+          label: 'Tên cột',
+          icon: widget.icon,
+        ).copyWith(errorText: errorText),
+      ),
+      actions: [
+        TextButton(onPressed: close, child: const Text('Hủy')),
+        ElevatedButton(onPressed: submit, child: Text(widget.confirmLabel)),
+      ],
     );
   }
 }
@@ -532,7 +562,7 @@ class _ColumnSettingCard extends StatelessWidget {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.13),
+                    color: color.withValues(alpha: 0.13),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(
@@ -613,7 +643,7 @@ class _ColumnSettingCard extends StatelessWidget {
                     ),
                     Switch(
                       value: column.wipEnabled,
-                      activeColor: const Color(0xFF7C3AED),
+                      activeThumbColor: const Color(0xFF4F46E5),
                       onChanged: onToggleWip,
                     ),
                   ],
@@ -674,7 +704,7 @@ class _ColumnSettingCard extends StatelessWidget {
       const Color(0xFF2563EB),
       const Color(0xFFF59E0B),
       const Color(0xFF22C55E),
-      const Color(0xFF9333EA),
+      const Color(0xFF4F46E5),
     ];
     return colors[index % colors.length];
   }

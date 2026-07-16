@@ -186,7 +186,10 @@ class AppNotificationService {
         final category = switch (notification.type) {
           'TASK_ASSIGNED' => categoryTaskAssigned,
           'COMMENT_ADDED' => categoryComment,
-          'APPROVAL_APPROVED' || 'APPROVAL_REJECTED' => categoryApproval,
+          'CHAT_MESSAGE' => categoryComment,
+          'APPROVAL_SUBMITTED' ||
+          'APPROVAL_APPROVED' ||
+          'APPROVAL_REJECTED' => categoryApproval,
           'PROJECT_MEMBER_REMOVED' => categoryTaskUpdated,
           _ => categoryTaskUpdated,
         };

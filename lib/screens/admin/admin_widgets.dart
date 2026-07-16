@@ -124,7 +124,7 @@ class AdminPill extends StatelessWidget {
   const AdminPill({
     super.key,
     required this.label,
-    this.color = const Color(0xFF7C3AED),
+    this.color = const Color(0xFF4F46E5),
   });
 
   @override
@@ -180,7 +180,7 @@ class AdminLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Center(
-      child: CircularProgressIndicator(color: Color(0xFF7C3AED)),
+      child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
     );
   }
 }
@@ -268,7 +268,7 @@ class _AdminHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF111827), Color(0xFF7C3AED)],
+          colors: [Color(0xFF111827), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(28),

@@ -142,14 +142,14 @@ class _AdminProjectManagementScreenState
     var selectedDeadline = project == null
         ? DateTime.now().add(const Duration(days: 14))
         : _parseDeadline(project.deadline);
+    var isSaving = false;
 
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) {
-        var isSaving = false;
-        return StatefulBuilder(
+        final form = StatefulBuilder(
           builder: (context, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
@@ -222,7 +222,7 @@ class _AdminProjectManagementScreenState
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        value: selectedWorkspaceId,
+                        initialValue: selectedWorkspaceId,
                         decoration: adminInputDecoration(
                           label: 'Workspace',
                           icon: Icons.workspaces_outline,
@@ -380,7 +380,7 @@ class _AdminProjectManagementScreenState
                             isEditMode ? 'Lưu thay đổi' : 'Tạo project',
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
+                            backgroundColor: const Color(0xFF4F46E5),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -398,12 +398,14 @@ class _AdminProjectManagementScreenState
             );
           },
         );
+        return _ProjectFormControllerOwner(
+          nameController: nameController,
+          codeController: codeController,
+          descriptionController: descriptionController,
+          child: form,
+        );
       },
     );
-
-    nameController.dispose();
-    codeController.dispose();
-    descriptionController.dispose();
   }
 
   Future<void> toggleArchiveProject(MockProject project) async {
@@ -507,7 +509,7 @@ class _AdminProjectManagementScreenState
                 children: [
                   const CircleAvatar(
                     radius: 34,
-                    backgroundColor: Color(0xFF7C3AED),
+                    backgroundColor: Color(0xFF4F46E5),
                     child: Icon(Icons.folder_open_rounded, color: Colors.white),
                   ),
                   const SizedBox(height: 14),
@@ -548,7 +550,7 @@ class _AdminProjectManagementScreenState
                         label: 'Tiến độ',
                         value: '${(project.progress * 100).round()}%',
                         icon: Icons.trending_up_rounded,
-                        color: const Color(0xFF7C3AED),
+                        color: const Color(0xFF4F46E5),
                       ),
                       AdminStat(
                         label: 'Trạng thái',
@@ -589,7 +591,7 @@ class _AdminProjectManagementScreenState
       icon: Icons.folder_open_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: () => openProjectForm(),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -616,7 +618,7 @@ class _AdminProjectManagementScreenState
                           label: 'Project',
                           value: '${projects.length}',
                           icon: Icons.folder_copy_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Active',
@@ -738,6 +740,38 @@ class _AdminProjectManagementScreenState
   }
 }
 
+class _ProjectFormControllerOwner extends StatefulWidget {
+  final TextEditingController nameController;
+  final TextEditingController codeController;
+  final TextEditingController descriptionController;
+  final Widget child;
+
+  const _ProjectFormControllerOwner({
+    required this.nameController,
+    required this.codeController,
+    required this.descriptionController,
+    required this.child,
+  });
+
+  @override
+  State<_ProjectFormControllerOwner> createState() =>
+      _ProjectFormControllerOwnerState();
+}
+
+class _ProjectFormControllerOwnerState
+    extends State<_ProjectFormControllerOwner> {
+  @override
+  void dispose() {
+    widget.nameController.dispose();
+    widget.codeController.dispose();
+    widget.descriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _FilterPanel extends StatelessWidget {
   final List<MockWorkspace> workspaces;
   final TextEditingController searchController;
@@ -780,7 +814,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedWorkspaceFilter,
+            initialValue: selectedWorkspaceFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo workspace',
               icon: Icons.workspaces_outline,
@@ -803,7 +837,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedTaskCountFilter,
+            initialValue: selectedTaskCountFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo số task',
               icon: Icons.filter_list_rounded,
@@ -821,7 +855,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedStatusFilter,
+            initialValue: selectedStatusFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo trạng thái',
               icon: Icons.verified_rounded,
@@ -837,7 +871,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedSort,
+            initialValue: selectedSort,
             decoration: adminInputDecoration(
               label: 'Sắp xếp project',
               icon: Icons.sort_by_alpha_rounded,
@@ -903,7 +937,7 @@ class _ProjectAdminCard extends StatelessWidget {
                 radius: 28,
                 backgroundColor: isArchived
                     ? const Color(0xFF6B7280)
-                    : const Color(0xFF7C3AED),
+                    : const Color(0xFF4F46E5),
                 child: const Icon(
                   Icons.folder_open_rounded,
                   color: Colors.white,

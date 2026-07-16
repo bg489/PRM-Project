@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/mock_tasks.dart';
 import '../../data/mock_users.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
 import '../../utils/app_notification_service.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/search_utils.dart';
 import '../task/task_detail_screen.dart';
 import 'user_approval_requests_screen.dart';
@@ -22,6 +26,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   List<MockTask> myTasks = const [];
   List<MockWorkspace> workspaces = const [];
   List<MockProject> projects = const [];
+  Map<String, List<String>> projectStatuses = const {};
   final TextEditingController taskSearchController = TextEditingController();
   String selectedWorkspace = 'all';
   String selectedProject = 'all';
@@ -31,25 +36,42 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   String selectedCommentCount = 'all';
   String selectedTaskSort = 'az';
   bool isLoading = true;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   @override
   void initState() {
     super.initState();
     loadMyTasks();
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'notification.created' &&
+          event.data['type'] == 'TASK_ASSIGNED') {
+        unawaited(loadMyTasks());
+      }
+    });
   }
 
   Future<void> loadMyTasks() async {
     try {
-      final fetchedWorkspaces = await AppDataService.fetchWorkspaces();
-      final fetchedProjects = await AppDataService.fetchProjects();
       final fetchedTasks = await AppDataService.fetchTasks(
         assigneeId: widget.user.id,
       );
+      final fetchedProjectStatuses = await _fetchProjectStatuses(fetchedTasks);
+      var fetchedWorkspaces = workspaces;
+      var fetchedProjects = projects;
+      try {
+        fetchedWorkspaces = await AppDataService.fetchWorkspaces();
+        fetchedProjects = await AppDataService.fetchProjects();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         workspaces = fetchedWorkspaces;
         projects = fetchedProjects;
         myTasks = fetchedTasks;
+        projectStatuses = fetchedProjectStatuses;
+        if (selectedStatus != 'all' &&
+            !availableStatusFilters.contains(selectedStatus)) {
+          selectedStatus = 'all';
+        }
         isLoading = false;
       });
       for (final task in fetchedTasks) {
@@ -61,9 +83,53 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         workspaces = const [];
         projects = const [];
         myTasks = const [];
+        projectStatuses = const {};
         isLoading = false;
       });
     }
+  }
+
+  Future<Map<String, List<String>>> _fetchProjectStatuses(
+    List<MockTask> tasks,
+  ) async {
+    final projectIds = tasks
+        .map((task) => task.projectId)
+        .where((projectId) => projectId.isNotEmpty)
+        .toSet();
+    final entries = await Future.wait(
+      projectIds.map((projectId) async {
+        try {
+          final lists = await AppDataService.fetchTaskLists(projectId);
+          final statuses = <String>{};
+          for (final list in lists) {
+            final name = list.name.trim();
+            if (name.isNotEmpty) statuses.add(name);
+          }
+          return MapEntry(projectId, statuses.toList());
+        } catch (_) {
+          return MapEntry(projectId, <String>[]);
+        }
+      }),
+    );
+    return Map<String, List<String>>.fromEntries(entries);
+  }
+
+  List<String> statusOptionsForTask(MockTask task) {
+    final configuredStatuses = projectStatuses[task.projectId] ?? const [];
+    final statuses = <String>{};
+    if (configuredStatuses.isEmpty) statuses.addAll(kanbanColumns);
+    statuses.addAll(configuredStatuses);
+    final currentStatus = task.status;
+    if (currentStatus.trim().isNotEmpty) statuses.add(currentStatus);
+    return statuses.toList();
+  }
+
+  List<String> get availableStatusFilters {
+    final statuses = <String>{};
+    for (final task in myTasks) {
+      statuses.addAll(statusOptionsForTask(task));
+    }
+    return statuses.toList();
   }
 
   List<MockTask> get filteredTasks {
@@ -183,6 +249,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
 
   @override
   void dispose() {
+    realtimeSubscription?.cancel();
     taskSearchController.dispose();
     super.dispose();
   }
@@ -217,19 +284,15 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF5F7FB),
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final visibleTasks = filteredTasks;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
-        title: Text('Task của ${widget.user.fullName}'),
-        backgroundColor: const Color(0xFF7C3AED),
+        title: Text('My Tasks · ${widget.user.fullName}'),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -261,6 +324,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
             _FilterCard(
               workspaces: workspaces,
               projects: workspaceProjects,
+              statuses: availableStatusFilters,
               taskSearchController: taskSearchController,
               selectedWorkspace: selectedWorkspace,
               selectedProject: selectedProject,
@@ -314,11 +378,11 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
             const SizedBox(height: 18),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Task của tôi',
                     style: TextStyle(
-                      color: Color(0xFF111827),
+                      color: context.appTextColor,
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
                     ),
@@ -327,7 +391,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
                 Text(
                   '${visibleTasks.length} task',
                   style: const TextStyle(
-                    color: Color(0xFF6D28D9),
+                    color: Color(0xFF4338CA),
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -340,6 +404,7 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
               ...visibleTasks.map((task) {
                 return _TaskTile(
                   task: task,
+                  statusOptions: statusOptionsForTask(task),
                   onTap: () => openTaskDetail(task),
                   onStatusChanged: (status) => updateTaskStatus(task, status),
                 );
@@ -366,7 +431,7 @@ class _StatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: _cardDecoration(),
+      decoration: _cardDecoration(context),
       child: Row(
         children: [
           _StatItem(label: 'Tổng', value: totalTasks),
@@ -391,16 +456,16 @@ class _StatItem extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: const TextStyle(
-              color: Color(0xFF111827),
+            style: TextStyle(
+              color: context.appTextColor,
               fontSize: 22,
               fontWeight: FontWeight.w900,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
-              color: Color(0xFF6B7280),
+            style: TextStyle(
+              color: context.appMutedTextColor,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -413,6 +478,7 @@ class _StatItem extends StatelessWidget {
 class _FilterCard extends StatelessWidget {
   final List<MockWorkspace> workspaces;
   final List<MockProject> projects;
+  final List<String> statuses;
   final TextEditingController taskSearchController;
   final String selectedWorkspace;
   final String selectedProject;
@@ -433,6 +499,7 @@ class _FilterCard extends StatelessWidget {
   const _FilterCard({
     required this.workspaces,
     required this.projects,
+    required this.statuses,
     required this.taskSearchController,
     required this.selectedWorkspace,
     required this.selectedProject,
@@ -455,11 +522,12 @@ class _FilterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: _cardDecoration(),
+      decoration: _cardDecoration(context),
       child: Column(
         children: [
           DropdownButtonFormField<String>(
-            value: selectedWorkspace,
+            key: ValueKey('my-tasks-workspace-$selectedWorkspace'),
+            initialValue: selectedWorkspace,
             isExpanded: true,
             decoration: _inputDecoration('Workspace'),
             items: [
@@ -480,7 +548,8 @@ class _FilterCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedProject,
+            key: ValueKey('my-tasks-project-$selectedProject'),
+            initialValue: selectedProject,
             isExpanded: true,
             decoration: _inputDecoration('Project'),
             items: [
@@ -509,12 +578,13 @@ class _FilterCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedStatus,
+            key: ValueKey('my-tasks-status-$selectedStatus'),
+            initialValue: selectedStatus,
             isExpanded: true,
             decoration: _inputDecoration('Trạng thái'),
             items: [
               const DropdownMenuItem(value: 'all', child: Text('Tất cả')),
-              ...kanbanColumns.map((status) {
+              ...statuses.map((status) {
                 return DropdownMenuItem(value: status, child: Text(status));
               }),
             ],
@@ -524,7 +594,8 @@ class _FilterCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedPriority,
+            key: ValueKey('my-tasks-priority-$selectedPriority'),
+            initialValue: selectedPriority,
             isExpanded: true,
             decoration: _inputDecoration('Priority'),
             items: const [
@@ -542,7 +613,8 @@ class _FilterCard extends StatelessWidget {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: selectedChecklistCount,
+                  key: ValueKey('my-tasks-checklist-$selectedChecklistCount'),
+                  initialValue: selectedChecklistCount,
                   isExpanded: true,
                   decoration: _inputDecoration('Checklist'),
                   items: const [
@@ -559,7 +631,8 @@ class _FilterCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: selectedCommentCount,
+                  key: ValueKey('my-tasks-comments-$selectedCommentCount'),
+                  initialValue: selectedCommentCount,
                   isExpanded: true,
                   decoration: _inputDecoration('Bình luận'),
                   items: const [
@@ -577,7 +650,8 @@ class _FilterCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedTaskSort,
+            key: ValueKey('my-tasks-sort-$selectedTaskSort'),
+            initialValue: selectedTaskSort,
             isExpanded: true,
             decoration: _inputDecoration('Sắp xếp'),
             items: const [
@@ -613,7 +687,6 @@ class _FilterCard extends StatelessWidget {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: const Color(0xFFF3F4F6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -624,11 +697,13 @@ class _FilterCard extends StatelessWidget {
 
 class _TaskTile extends StatelessWidget {
   final MockTask task;
+  final List<String> statusOptions;
   final VoidCallback onTap;
   final ValueChanged<String> onStatusChanged;
 
   const _TaskTile({
     required this.task,
+    required this.statusOptions,
     required this.onTap,
     required this.onStatusChanged,
   });
@@ -645,7 +720,7 @@ class _TaskTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
-        decoration: _cardDecoration(),
+        decoration: _cardDecoration(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -654,8 +729,8 @@ class _TaskTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     task.title,
-                    style: const TextStyle(
-                      color: Color(0xFF111827),
+                    style: TextStyle(
+                      color: context.appTextColor,
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
@@ -664,7 +739,7 @@ class _TaskTile extends StatelessWidget {
                 Text(
                   task.priority,
                   style: const TextStyle(
-                    color: Color(0xFF7C3AED),
+                    color: Color(0xFF4F46E5),
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -675,15 +750,20 @@ class _TaskTile extends StatelessWidget {
               task.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF6B7280)),
+              style: TextStyle(color: context.appMutedTextColor),
             ),
             const SizedBox(height: 12),
             LinearProgressIndicator(value: progress),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: task.status,
+              key: ValueKey(
+                'my-task-status-${task.id}-${task.status}-${statusOptions.join('|')}',
+              ),
+              initialValue: statusOptions.contains(task.status)
+                  ? task.status
+                  : null,
               decoration: const InputDecoration(labelText: 'Trạng thái'),
-              items: kanbanColumns.map((status) {
+              items: statusOptions.map((status) {
                 return DropdownMenuItem(value: status, child: Text(status));
               }).toList(),
               onChanged: (value) {
@@ -704,12 +784,12 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: _cardDecoration(),
-      child: const Center(
+      decoration: _cardDecoration(context),
+      child: Center(
         child: Text(
           'Không có task nào phù hợp bộ lọc',
           style: TextStyle(
-            color: Color(0xFF6B7280),
+            color: context.appMutedTextColor,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -718,13 +798,15 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-BoxDecoration _cardDecoration() {
+BoxDecoration _cardDecoration(BuildContext context) {
   return BoxDecoration(
-    color: Colors.white,
+    color: context.appSurface,
     borderRadius: BorderRadius.circular(18),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.055),
+        color: Colors.black.withValues(
+          alpha: context.isDarkMode ? 0.22 : 0.055,
+        ),
         blurRadius: 16,
         offset: const Offset(0, 7),
       ),
