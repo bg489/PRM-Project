@@ -119,14 +119,14 @@ class _AdminWorkspaceManagementScreenState
     final iconController = TextEditingController(
       text: workspace?.iconText ?? 'WS',
     );
+    var isSaving = false;
 
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) {
-        var isSaving = false;
-        return StatefulBuilder(
+        final form = StatefulBuilder(
           builder: (context, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
@@ -308,12 +308,14 @@ class _AdminWorkspaceManagementScreenState
             );
           },
         );
+        return _WorkspaceFormControllerOwner(
+          nameController: nameController,
+          descriptionController: descriptionController,
+          iconController: iconController,
+          child: form,
+        );
       },
     );
-
-    nameController.dispose();
-    descriptionController.dispose();
-    iconController.dispose();
   }
 
   Future<void> deleteWorkspace(MockWorkspace workspace) async {
@@ -611,6 +613,38 @@ class _AdminWorkspaceManagementScreenState
   }
 }
 
+class _WorkspaceFormControllerOwner extends StatefulWidget {
+  final TextEditingController nameController;
+  final TextEditingController descriptionController;
+  final TextEditingController iconController;
+  final Widget child;
+
+  const _WorkspaceFormControllerOwner({
+    required this.nameController,
+    required this.descriptionController,
+    required this.iconController,
+    required this.child,
+  });
+
+  @override
+  State<_WorkspaceFormControllerOwner> createState() =>
+      _WorkspaceFormControllerOwnerState();
+}
+
+class _WorkspaceFormControllerOwnerState
+    extends State<_WorkspaceFormControllerOwner> {
+  @override
+  void dispose() {
+    widget.nameController.dispose();
+    widget.descriptionController.dispose();
+    widget.iconController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _WorkspaceFilterPanel extends StatelessWidget {
   final TextEditingController searchController;
   final String selectedProjectCountFilter;
@@ -643,7 +677,7 @@ class _WorkspaceFilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedProjectCountFilter,
+            initialValue: selectedProjectCountFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo số project',
               icon: Icons.filter_list_rounded,
@@ -663,7 +697,7 @@ class _WorkspaceFilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedSort,
+            initialValue: selectedSort,
             decoration: adminInputDecoration(
               label: 'Sắp xếp workspace',
               icon: Icons.sort_by_alpha_rounded,

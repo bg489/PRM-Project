@@ -78,47 +78,12 @@ class _RequirementsApprovalScreenState
   }
 
   Future<void> rejectRequest(MockApprovalRequest request) async {
-    final reasonController = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text('Nhập lý do từ chối'),
-          content: TextField(
-            controller: reasonController,
-            maxLines: 4,
-            decoration: adminInputDecoration(
-              label: 'Lý do từ chối',
-              icon: Icons.report_problem_outlined,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final value = reasonController.text.trim();
-                if (value.isEmpty) return;
-                Navigator.pop(dialogContext, value);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Xác nhận'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const ApprovalRejectionDialog(),
     );
 
-    reasonController.dispose();
-    if (reason == null || reason.isEmpty) return;
+    if (reason == null || !mounted) return;
     await reviewRequest(request, status: 'REJECTED', rejectReason: reason);
   }
 
@@ -254,6 +219,86 @@ class _RequirementsApprovalScreenState
                 ),
               ),
       ),
+    );
+  }
+}
+
+class ApprovalRejectionDialog extends StatefulWidget {
+  const ApprovalRejectionDialog({super.key});
+
+  @override
+  State<ApprovalRejectionDialog> createState() =>
+      _ApprovalRejectionDialogState();
+}
+
+class _ApprovalRejectionDialogState extends State<ApprovalRejectionDialog> {
+  late final TextEditingController reasonController;
+  late final FocusNode reasonFocusNode;
+  String? errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    reasonController = TextEditingController();
+    reasonFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    reasonFocusNode.dispose();
+    reasonController.dispose();
+    super.dispose();
+  }
+
+  void close() {
+    reasonFocusNode.unfocus();
+    Navigator.of(context).pop();
+  }
+
+  void submit() {
+    final reason = reasonController.text.trim();
+    if (reason.isEmpty) {
+      setState(() => errorText = 'Vui lòng nhập lý do từ chối');
+      reasonFocusNode.requestFocus();
+      return;
+    }
+
+    reasonFocusNode.unfocus();
+    Navigator.of(context).pop(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: const Text('Nhập lý do từ chối'),
+      content: TextField(
+        controller: reasonController,
+        focusNode: reasonFocusNode,
+        autofocus: true,
+        minLines: 3,
+        maxLines: 4,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (errorText != null) setState(() => errorText = null);
+        },
+        onSubmitted: (_) => submit(),
+        decoration: adminInputDecoration(
+          label: 'Lý do từ chối',
+          icon: Icons.report_problem_outlined,
+        ).copyWith(errorText: errorText),
+      ),
+      actions: [
+        TextButton(onPressed: close, child: const Text('Hủy')),
+        ElevatedButton(
+          onPressed: submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFEF4444),
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Xác nhận'),
+        ),
+      ],
     );
   }
 }

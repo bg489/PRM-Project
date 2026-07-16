@@ -142,14 +142,14 @@ class _AdminProjectManagementScreenState
     var selectedDeadline = project == null
         ? DateTime.now().add(const Duration(days: 14))
         : _parseDeadline(project.deadline);
+    var isSaving = false;
 
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) {
-        var isSaving = false;
-        return StatefulBuilder(
+        final form = StatefulBuilder(
           builder: (context, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
@@ -222,7 +222,7 @@ class _AdminProjectManagementScreenState
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        value: selectedWorkspaceId,
+                        initialValue: selectedWorkspaceId,
                         decoration: adminInputDecoration(
                           label: 'Workspace',
                           icon: Icons.workspaces_outline,
@@ -398,12 +398,14 @@ class _AdminProjectManagementScreenState
             );
           },
         );
+        return _ProjectFormControllerOwner(
+          nameController: nameController,
+          codeController: codeController,
+          descriptionController: descriptionController,
+          child: form,
+        );
       },
     );
-
-    nameController.dispose();
-    codeController.dispose();
-    descriptionController.dispose();
   }
 
   Future<void> toggleArchiveProject(MockProject project) async {
@@ -738,6 +740,38 @@ class _AdminProjectManagementScreenState
   }
 }
 
+class _ProjectFormControllerOwner extends StatefulWidget {
+  final TextEditingController nameController;
+  final TextEditingController codeController;
+  final TextEditingController descriptionController;
+  final Widget child;
+
+  const _ProjectFormControllerOwner({
+    required this.nameController,
+    required this.codeController,
+    required this.descriptionController,
+    required this.child,
+  });
+
+  @override
+  State<_ProjectFormControllerOwner> createState() =>
+      _ProjectFormControllerOwnerState();
+}
+
+class _ProjectFormControllerOwnerState
+    extends State<_ProjectFormControllerOwner> {
+  @override
+  void dispose() {
+    widget.nameController.dispose();
+    widget.codeController.dispose();
+    widget.descriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _FilterPanel extends StatelessWidget {
   final List<MockWorkspace> workspaces;
   final TextEditingController searchController;
@@ -780,7 +814,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedWorkspaceFilter,
+            initialValue: selectedWorkspaceFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo workspace',
               icon: Icons.workspaces_outline,
@@ -803,7 +837,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedTaskCountFilter,
+            initialValue: selectedTaskCountFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo số task',
               icon: Icons.filter_list_rounded,
@@ -821,7 +855,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedStatusFilter,
+            initialValue: selectedStatusFilter,
             decoration: adminInputDecoration(
               label: 'Lọc theo trạng thái',
               icon: Icons.verified_rounded,
@@ -837,7 +871,7 @@ class _FilterPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: selectedSort,
+            initialValue: selectedSort,
             decoration: adminInputDecoration(
               label: 'Sắp xếp project',
               icon: Icons.sort_by_alpha_rounded,

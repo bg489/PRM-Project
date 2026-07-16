@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/screens/approval/requirements_approval_screen.dart';
+import 'package:flutter_application_1/screens/board/board_configuration_screen.dart';
 import 'package:flutter_application_1/screens/task/create_edit_task_screen.dart';
 import 'package:flutter_application_1/screens/task/task_detail_screen.dart';
 
@@ -95,6 +97,91 @@ void main() {
 
     expect(rejectionReason, 'Cần bổ sung tài liệu');
     expect(find.byType(RequirementRejectionDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('approval rejection dialog closes without framework errors', (
+    WidgetTester tester,
+  ) async {
+    String? rejectionReason;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              return FilledButton(
+                onPressed: () async {
+                  rejectionReason = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const ApprovalRejectionDialog(),
+                  );
+                },
+                child: const Text('Mở màn hình từ chối'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mở màn hình từ chối'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Cần chỉnh sửa nội dung');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Xác nhận'));
+    await tester.pumpAndSettle();
+
+    expect(rejectionReason, 'Cần chỉnh sửa nội dung');
+    expect(find.byType(ApprovalRejectionDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('board column dialog closes without framework errors', (
+    WidgetTester tester,
+  ) async {
+    String? columnName;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              return FilledButton(
+                onPressed: () async {
+                  columnName = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const BoardColumnNameDialog(
+                      title: 'Đổi tên cột',
+                      confirmLabel: 'Lưu',
+                      icon: Icons.edit_rounded,
+                      initialName: 'Đang làm',
+                    ),
+                  );
+                },
+                child: const Text('Mở đổi tên cột'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mở đổi tên cột'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Đang kiểm tra');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Lưu'));
+    await tester.pumpAndSettle();
+
+    expect(columnName, 'Đang kiểm tra');
+    expect(find.byType(BoardColumnNameDialog), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
