@@ -91,7 +91,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -171,7 +171,7 @@ class _LanguageOptionCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF7C3AED)
+                ? const Color(0xFF4F46E5)
                 : const Color(0xFFE5E7EB),
             width: 1.4,
           ),
@@ -191,17 +191,17 @@ class _LanguageOptionCard extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: isSelected
                     ? const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                        colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                       )
                     : null,
-                color: isSelected ? null : const Color(0xFFEDE9FE),
+                color: isSelected ? null : const Color(0xFFE0E7FF),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Center(
                 child: Text(
                   iconText,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : const Color(0xFF7C3AED),
+                    color: isSelected ? Colors.white : const Color(0xFF4F46E5),
                     fontWeight: FontWeight.w900,
                   ),
                 ),

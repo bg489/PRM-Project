@@ -382,7 +382,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: Text(isEditMode ? 'Chỉnh sửa công việc' : 'Tạo công việc mới'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
@@ -587,7 +587,7 @@ class _CreateEditTaskScreenState extends State<CreateEditTaskScreen> {
                 ? null
                 : saveTask,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -673,11 +673,11 @@ class _AssigneeChoiceCard extends StatelessWidget {
         width: 178,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEDE9FE) : Colors.white,
+          color: isSelected ? const Color(0xFFE0E7FF) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF7C3AED)
+                ? const Color(0xFF4F46E5)
                 : const Color(0xFFE5E7EB),
             width: isSelected ? 1.6 : 1,
           ),
@@ -687,7 +687,7 @@ class _AssigneeChoiceCard extends StatelessWidget {
             CircleAvatar(
               radius: 21,
               backgroundColor: isSelected
-                  ? const Color(0xFF7C3AED)
+                  ? const Color(0xFF4F46E5)
                   : const Color(0xFFEFF6FF),
               child: Text(
                 avatarText,
@@ -730,7 +730,7 @@ class _AssigneeChoiceCard extends StatelessWidget {
               const Icon(
                 Icons.check_circle_rounded,
                 size: 20,
-                color: Color(0xFF7C3AED),
+                color: Color(0xFF4F46E5),
               ),
           ],
         ),

@@ -159,7 +159,7 @@ class _UserApprovalRequestsScreenState
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: const Text('Yêu cầu đã gửi'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
       ),
       body: RefreshIndicator(

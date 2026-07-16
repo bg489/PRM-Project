@@ -7,6 +7,7 @@ import 'data/mock_users.dart';
 import 'utils/app_notification_service.dart';
 import 'utils/app_navigation.dart';
 import 'utils/app_theme_controller.dart';
+import 'utils/app_theme.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'utils/app_language_controller.dart';
@@ -48,26 +49,8 @@ class _ProductivityManagerAppState extends State<ProductivityManagerApp> {
           title: 'Productivity Manager',
           debugShowCheckedModeBanner: false,
           themeMode: appThemeController.themeMode,
-          theme: ThemeData(
-            useMaterial3: true,
-            fontFamily: 'Roboto',
-            brightness: Brightness.light,
-            scaffoldBackgroundColor: const Color(0xFFF5F7FB),
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF4F46E5),
-              brightness: Brightness.light,
-            ),
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            fontFamily: 'Roboto',
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF0F172A),
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF4F46E5),
-              brightness: Brightness.dark,
-            ),
-          ),
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
           home: const _SessionGate(),
         );
       },
@@ -93,7 +76,6 @@ class _SessionGateState extends State<_SessionGate> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
-            backgroundColor: Color(0xFFF5F7FB),
             body: Center(child: CircularProgressIndicator()),
           );
         }

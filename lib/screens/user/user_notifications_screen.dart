@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/mock_notifications.dart';
 import '../../data/mock_users.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
 import '../task/task_detail_screen.dart';
 
 class UserNotificationsScreen extends StatefulWidget {
@@ -19,11 +22,23 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
   List<MockUserNotification> notifications = const [];
   String selectedFilter = 'all';
   bool isLoading = true;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   @override
   void initState() {
     super.initState();
     loadNotifications();
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'notification.created') {
+        unawaited(loadNotifications());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> loadNotifications() async {
@@ -195,7 +210,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: Text('Thông báo ($unreadCount chưa đọc)'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -252,7 +267,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       case 'COMMENT_ADDED':
         return _NotificationConfig(
           label: 'Bình luận',
-          color: const Color(0xFF7C3AED),
+          color: const Color(0xFF4F46E5),
           icon: Icons.chat_bubble_outline_rounded,
         );
       case 'DEADLINE_REMINDER':
@@ -267,6 +282,12 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           color: const Color(0xFF22C55E),
           icon: Icons.check_circle_rounded,
         );
+      case 'APPROVAL_SUBMITTED':
+        return _NotificationConfig(
+          label: 'Chờ bạn duyệt',
+          color: const Color(0xFF4F46E5),
+          icon: Icons.fact_check_rounded,
+        );
       case 'APPROVAL_REJECTED':
         return _NotificationConfig(
           label: 'Từ chối',
@@ -278,6 +299,12 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           label: 'Thành viên dự án',
           color: const Color(0xFFDC2626),
           icon: Icons.person_remove_rounded,
+        );
+      case 'CHAT_MESSAGE':
+        return _NotificationConfig(
+          label: 'Tin nhắn',
+          color: const Color(0xFF0EA5E9),
+          icon: Icons.chat_bubble_rounded,
         );
       default:
         return _NotificationConfig(
@@ -303,8 +330,10 @@ class _FilterChips extends StatelessWidget {
       _FilterOption('TASK_ASSIGNED', 'Giao task'),
       _FilterOption('COMMENT_ADDED', 'Bình luận'),
       _FilterOption('DEADLINE_REMINDER', 'Deadline'),
+      _FilterOption('APPROVAL_SUBMITTED', 'Chờ duyệt'),
       _FilterOption('APPROVAL_APPROVED', 'Đã duyệt'),
       _FilterOption('APPROVAL_REJECTED', 'Từ chối'),
+      _FilterOption('CHAT_MESSAGE', 'Tin nhắn'),
       _FilterOption('PROJECT_MEMBER_REMOVED', 'Dự án'),
       _FilterOption('SYSTEM', 'Hệ thống'),
     ];

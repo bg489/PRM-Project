@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../data/billing_models.dart';
 import '../../data/mock_tasks.dart';
@@ -8,9 +10,11 @@ import '../../data/mock_users.dart';
 import 'board_configuration_screen.dart';
 import '../approval/requirements_approval_screen.dart';
 import '../../utils/app_navigation.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/role_permissions.dart';
 import '../../utils/search_utils.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
 import '../billing/pricing_plan_screen.dart';
 
 class ProjectBoardScreen extends StatefulWidget {
@@ -30,6 +34,7 @@ class ProjectBoardScreen extends StatefulWidget {
 class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
   late List<MockTask> tasks;
   late List<String> boardColumns;
+  List<TaskListConfig> boardLists = const [];
   final TextEditingController taskSearchController = TextEditingController();
   String selectedStatusFilter = 'all';
   String selectedPriorityFilter = 'all';
@@ -38,6 +43,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
   String selectedTaskSort = 'az';
   bool isLoading = true;
   int waitingApprovalCount = 0;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   @override
   void initState() {
@@ -45,9 +51,20 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     tasks = const [];
     boardColumns = List<String>.from(kanbanColumns);
     loadTasks();
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'notification.created' &&
+          event.data['type'] == 'APPROVAL_SUBMITTED' &&
+          event.data['projectId'] == widget.project.id) {
+        unawaited(loadTasks());
+      }
+    });
   }
 
-  Future<void> loadTasks() async {
+  Future<void> loadTasks({bool showLoading = false}) async {
+    if (showLoading && mounted) {
+      setState(() => isLoading = true);
+    }
+
     try {
       final fetchedLists = await AppDataService.fetchTaskLists(
         widget.project.id,
@@ -55,10 +72,14 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
       final fetchedTasks = await AppDataService.fetchTasks(
         projectId: widget.project.id,
       );
-      final approvalRequests = await AppDataService.fetchApprovalRequests(
-        projectId: widget.project.id,
-        status: 'WAITING',
-      );
+      var approvalCount = waitingApprovalCount;
+      try {
+        final approvalRequests = await AppDataService.fetchApprovalRequests(
+          projectId: widget.project.id,
+          status: 'WAITING',
+        );
+        approvalCount = approvalRequests.length;
+      } catch (_) {}
 
       if (!mounted) return;
 
@@ -68,11 +89,12 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
             : fetchedLists.map((list) => list.name).toList();
         tasks = fetchedTasks;
         boardColumns = nextColumns;
+        boardLists = fetchedLists;
         if (selectedStatusFilter != 'all' &&
             !nextColumns.contains(selectedStatusFilter)) {
           selectedStatusFilter = 'all';
         }
-        waitingApprovalCount = approvalRequests.length;
+        waitingApprovalCount = approvalCount;
         isLoading = false;
       });
     } catch (_) {
@@ -81,6 +103,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
       setState(() {
         tasks = getTasksByProject(widget.project.id);
         boardColumns = List<String>.from(kanbanColumns);
+        boardLists = const [];
         if (selectedStatusFilter != 'all' &&
             !boardColumns.contains(selectedStatusFilter)) {
           selectedStatusFilter = 'all';
@@ -207,6 +230,31 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
   }
 
   Future<void> moveTaskToColumn(MockTask task, String newStatus) async {
+    if (task.status == newStatus) return;
+
+    final targetListIndex = boardLists.indexWhere(
+      (list) => list.name == newStatus,
+    );
+    final targetList = targetListIndex == -1
+        ? null
+        : boardLists[targetListIndex];
+    if (targetList?.isWipEnabled == true && targetList?.wipLimit != null) {
+      final targetCount = tasks.where((item) {
+        return item.status == newStatus && item.id != task.id;
+      }).length;
+      if (targetCount >= targetList!.wipLimit!) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Cột “$newStatus” chỉ cho phép tối đa ${targetList.wipLimit} công việc. Hãy chuyển bớt task hoặc tăng giới hạn WIP.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
     final previousTasks = List<MockTask>.from(tasks);
 
     setState(() {
@@ -217,14 +265,6 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
         return item;
       }).toList();
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Đã chuyển "${task.title}" sang "$newStatus"'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(milliseconds: 900),
-      ),
-    );
 
     try {
       final updatedTask = await AppDataService.updateTaskStatus(
@@ -239,6 +279,13 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
           return item.id == updatedTask.id ? updatedTask : item;
         }).toList();
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đã chuyển "${task.title}" sang "$newStatus"'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(milliseconds: 900),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -267,7 +314,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
       ),
     );
     if (!mounted) return;
-    await loadTasks();
+    await loadTasks(showLoading: true);
   }
 
   Future<void> openCreateTaskScreen() async {
@@ -344,7 +391,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
 
     if (!mounted) return;
 
-    await loadTasks();
+    await loadTasks(showLoading: true);
   }
 
   Future<void> openRequirementsApprovalScreen() async {
@@ -353,17 +400,20 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     );
     if (!canOpen || !mounted) return;
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) =>
             RequirementsApprovalScreen(project: widget.project, tasks: tasks),
       ),
     );
+    if (!mounted) return;
+    await loadTasks(showLoading: true);
   }
 
   @override
   void dispose() {
+    realtimeSubscription?.cancel();
     taskSearchController.dispose();
     super.dispose();
   }
@@ -371,10 +421,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF5F7FB),
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final totalTasks = tasks.length;
@@ -386,11 +433,10 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     final visibleColumns = visibleBoardColumns;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       floatingActionButton: RolePermissions.canCreateTask(widget.user)
           ? FloatingActionButton(
               onPressed: openCreateTaskScreen,
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               child: const Icon(Icons.add_rounded, size: 30),
             )
@@ -423,12 +469,12 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'Bảng công việc',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF111827),
+                      color: context.appTextColor,
                     ),
                   ),
                   const Spacer(),
@@ -438,7 +484,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEDE9FE),
+                      color: const Color(0xFFE0E7FF),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Row(
@@ -446,13 +492,13 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                         Icon(
                           Icons.swipe_rounded,
                           size: 16,
-                          color: Color(0xFF6D28D9),
+                          color: Color(0xFF4338CA),
                         ),
                         SizedBox(width: 5),
                         Text(
                           'Vuốt ngang',
                           style: TextStyle(
-                            color: Color(0xFF6D28D9),
+                            color: Color(0xFF4338CA),
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -539,18 +585,20 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: isHovering
-                                    ? const Color(0xFFEDE9FE)
-                                    : Colors.white,
+                                    ? const Color(0xFFE0E7FF)
+                                    : context.appSurface,
                                 borderRadius: BorderRadius.circular(26),
                                 border: Border.all(
                                   color: isHovering
-                                      ? const Color(0xFF7C3AED)
-                                      : const Color(0xFFE5E7EB),
+                                      ? const Color(0xFF4F46E5)
+                                      : context.appBorderColor,
                                   width: 1.3,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.06),
+                                    color: Colors.black.withValues(
+                                      alpha: context.isDarkMode ? 0.24 : 0.06,
+                                    ),
                                     blurRadius: 18,
                                     offset: const Offset(0, 8),
                                   ),
@@ -670,11 +718,13 @@ class _BoardFilterCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurface,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.055),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.055,
+            ),
             blurRadius: 16,
             offset: const Offset(0, 7),
           ),
@@ -684,11 +734,11 @@ class _BoardFilterCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Lọc task trong project',
                   style: TextStyle(
-                    color: Color(0xFF111827),
+                    color: context.appTextColor,
                     fontWeight: FontWeight.w900,
                     fontSize: 15,
                   ),
@@ -700,13 +750,13 @@ class _BoardFilterCard extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEDE9FE),
+                  color: const Color(0xFFE0E7FF),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '$visibleCount/$totalCount task',
                   style: const TextStyle(
-                    color: Color(0xFF6D28D9),
+                    color: Color(0xFF4338CA),
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                   ),
@@ -846,7 +896,7 @@ class _BoardFilterDropdown extends StatelessWidget {
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F4F6),
+          color: context.appSurfaceContainer,
           borderRadius: BorderRadius.circular(16),
         ),
         child: DropdownButtonHideUnderline(
@@ -855,10 +905,10 @@ class _BoardFilterDropdown extends StatelessWidget {
             isExpanded: true,
             menuMaxHeight: 280,
             borderRadius: BorderRadius.circular(16),
-            icon: const Icon(
+            icon: Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 20,
-              color: Color(0xFF4B5563),
+              color: context.appMutedTextColor,
             ),
             selectedItemBuilder: (context) {
               return options.map((option) {
@@ -875,8 +925,8 @@ class _BoardFilterDropdown extends StatelessWidget {
                   option.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -909,8 +959,8 @@ class _BoardSelectedFilterValue extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: context.appMutedTextColor,
             fontSize: 10,
             fontWeight: FontWeight.w700,
             height: 1,
@@ -921,8 +971,8 @@ class _BoardSelectedFilterValue extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xFF111827),
+          style: TextStyle(
+            color: context.appTextColor,
             fontSize: 13,
             fontWeight: FontWeight.w800,
             height: 1,
@@ -945,15 +995,15 @@ class _BoardEmptyState extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appSurface,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: context.appBorderColor),
         ),
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: context.appMutedTextColor,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -967,7 +1017,6 @@ InputDecoration _boardInputDecoration(String label, {IconData? icon}) {
     hintText: label,
     prefixIcon: icon == null ? null : Icon(icon),
     filled: true,
-    fillColor: const Color(0xFFF3F4F6),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -1010,7 +1059,7 @@ class _BoardHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -1184,8 +1233,8 @@ class _ColumnHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFF111827),
+            style: TextStyle(
+              color: context.appTextColor,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
@@ -1233,15 +1282,17 @@ class _TaskCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: isDragging ? const Color(0xFF7C3AED) : const Color(0xFFE5E7EB),
+          color: isDragging ? const Color(0xFF4F46E5) : context.appBorderColor,
           width: isDragging ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDragging ? 0.14 : 0.05),
+            color: Colors.black.withValues(
+              alpha: isDragging ? 0.2 : (context.isDarkMode ? 0.2 : 0.05),
+            ),
             blurRadius: isDragging ? 22 : 12,
             offset: const Offset(0, 8),
           ),
@@ -1254,8 +1305,8 @@ class _TaskCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             task.title,
-            style: const TextStyle(
-              color: Color(0xFF111827),
+            style: TextStyle(
+              color: context.appTextColor,
               fontSize: 16,
               height: 1.25,
               fontWeight: FontWeight.w900,
@@ -1266,8 +1317,8 @@ class _TaskCard extends StatelessWidget {
             task.description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF6B7280),
+            style: TextStyle(
+              color: context.appMutedTextColor,
               fontSize: 13,
               height: 1.35,
             ),
@@ -1276,16 +1327,16 @@ class _TaskCard extends StatelessWidget {
 
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.checklist_rounded,
                 size: 18,
-                color: Color(0xFF6B7280),
+                color: context.appMutedTextColor,
               ),
               const SizedBox(width: 6),
               Text(
                 '${task.checklistDone}/${task.checklistTotal}',
-                style: const TextStyle(
-                  color: Color(0xFF374151),
+                style: TextStyle(
+                  color: context.appTextColor,
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),
@@ -1297,9 +1348,9 @@ class _TaskCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 6,
-                    backgroundColor: const Color(0xFFE5E7EB),
+                    backgroundColor: context.appBorderColor,
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF7C3AED),
+                      Color(0xFF4F46E5),
                     ),
                   ),
                 ),
@@ -1328,23 +1379,23 @@ class _TaskCard extends StatelessWidget {
                 child: Text(
                   task.assigneeName,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF374151),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chat_bubble_outline_rounded,
                 size: 16,
-                color: Color(0xFF9CA3AF),
+                color: context.appMutedTextColor,
               ),
               const SizedBox(width: 4),
               Text(
                 '${task.commentCount}',
-                style: const TextStyle(
-                  color: Color(0xFF6B7280),
+                style: TextStyle(
+                  color: context.appMutedTextColor,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -1357,22 +1408,22 @@ class _TaskCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
+              color: context.appSurface,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.calendar_today_outlined,
                   size: 14,
-                  color: Color(0xFF6B7280),
+                  color: context.appMutedTextColor,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   'Hạn: ${task.dueDate}',
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
+                  style: TextStyle(
+                    color: context.appMutedTextColor,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
@@ -1445,24 +1496,24 @@ class _EmptyColumn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFFF9FAFB),
+          color: context.appSurface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: context.appBorderColor),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.inbox_outlined,
-              color: Color(0xFF9CA3AF),
+              color: context.appMutedTextColor,
               size: 38,
             ),
             const SizedBox(height: 10),
             Text(
               'Chưa có task trong "$columnName"',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF6B7280),
+              style: TextStyle(
+                color: context.appMutedTextColor,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1489,8 +1540,6 @@ class _BoardBottomNavBar extends StatelessWidget {
     return NavigationBar(
       selectedIndex: 1,
       height: 72,
-      backgroundColor: Colors.white,
-      indicatorColor: const Color(0xFFEDE9FE),
       onDestinationSelected: (index) {
         if (index == 0) {
           AppNavigation.goHome(context);

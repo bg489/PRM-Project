@@ -358,7 +358,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                     : 'Cập nhật mật khẩu',
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF7C3AED),
+                                backgroundColor: const Color(0xFF4F46E5),
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
@@ -430,9 +430,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                   ),
                                   label: const Text('Copy token'),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF7C3AED),
+                                    foregroundColor: const Color(0xFF4F46E5),
                                     side: const BorderSide(
-                                      color: Color(0xFFC4B5FD),
+                                      color: Color(0xFFA5B4FC),
                                     ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -502,7 +502,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -577,12 +577,12 @@ class _SecurityOverviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF111827), Color(0xFF7C3AED)],
+          colors: [Color(0xFF111827), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withOpacity(0.22),
+            color: const Color(0xFF4F46E5).withOpacity(0.22),
             blurRadius: 18,
             offset: const Offset(0, 9),
           ),
@@ -668,7 +668,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -730,10 +730,10 @@ class _SecuritySwitchTile extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: const Color(0xFFEDE9FE),
+          color: const Color(0xFFE0E7FF),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Icon(icon, color: const Color(0xFF7C3AED)),
+        child: Icon(icon, color: const Color(0xFF4F46E5)),
       ),
       title: Text(
         title,
@@ -750,7 +750,7 @@ class _SecuritySwitchTile extends StatelessWidget {
         ),
       ),
       value: value,
-      activeColor: const Color(0xFF7C3AED),
+      activeColor: const Color(0xFF4F46E5),
       onChanged: onChanged,
     );
   }
@@ -779,7 +779,7 @@ class _InfoBlock extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: const Color(0xFF7C3AED)),
+          Icon(icon, color: const Color(0xFF4F46E5)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

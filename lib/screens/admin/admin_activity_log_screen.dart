@@ -198,7 +198,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
       case 'TASK_UPDATED':
         return _ActionConfig(
           label: 'Cập nhật task',
-          color: const Color(0xFF7C3AED),
+          color: const Color(0xFF4F46E5),
           icon: Icons.edit_rounded,
         );
       case 'TASK_MOVED':
@@ -216,7 +216,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
       case 'WORKSPACE_CREATED':
         return _ActionConfig(
           label: 'Tạo workspace',
-          color: const Color(0xFF7C3AED),
+          color: const Color(0xFF4F46E5),
           icon: Icons.workspaces_rounded,
         );
       case 'USER_ROLE_CHANGED':
@@ -288,7 +288,7 @@ class _AdminActivityLogScreenState extends State<AdminActivityLogScreen> {
                           label: 'Tổng log',
                           value: '${logs.length}',
                           icon: Icons.monitor_heart_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Hôm nay',
@@ -621,7 +621,7 @@ class _DetailBlock extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: const Color(0xFF7C3AED)),
+            Icon(icon, color: const Color(0xFF4F46E5)),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

@@ -380,7 +380,7 @@ class _AdminProjectManagementScreenState
                             isEditMode ? 'Lưu thay đổi' : 'Tạo project',
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
+                            backgroundColor: const Color(0xFF4F46E5),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -509,7 +509,7 @@ class _AdminProjectManagementScreenState
                 children: [
                   const CircleAvatar(
                     radius: 34,
-                    backgroundColor: Color(0xFF7C3AED),
+                    backgroundColor: Color(0xFF4F46E5),
                     child: Icon(Icons.folder_open_rounded, color: Colors.white),
                   ),
                   const SizedBox(height: 14),
@@ -550,7 +550,7 @@ class _AdminProjectManagementScreenState
                         label: 'Tiến độ',
                         value: '${(project.progress * 100).round()}%',
                         icon: Icons.trending_up_rounded,
-                        color: const Color(0xFF7C3AED),
+                        color: const Color(0xFF4F46E5),
                       ),
                       AdminStat(
                         label: 'Trạng thái',
@@ -591,7 +591,7 @@ class _AdminProjectManagementScreenState
       icon: Icons.folder_open_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: () => openProjectForm(),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -618,7 +618,7 @@ class _AdminProjectManagementScreenState
                           label: 'Project',
                           value: '${projects.length}',
                           icon: Icons.folder_copy_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Active',
@@ -937,7 +937,7 @@ class _ProjectAdminCard extends StatelessWidget {
                 radius: 28,
                 backgroundColor: isArchived
                     ? const Color(0xFF6B7280)
-                    : const Color(0xFF7C3AED),
+                    : const Color(0xFF4F46E5),
                 child: const Icon(
                   Icons.folder_open_rounded,
                   color: Colors.white,

@@ -3,6 +3,9 @@ import '../../data/mock_tasks.dart';
 import '../../data/mock_workspaces.dart';
 import '../../data/mock_users.dart';
 import '../../utils/app_navigation.dart';
+import '../../utils/app_theme.dart';
+import '../../utils/search_utils.dart';
+import '../task/task_detail_screen.dart';
 
 class CalendarViewScreen extends StatefulWidget {
   final MockUser user;
@@ -23,13 +26,23 @@ class CalendarViewScreen extends StatefulWidget {
 class _CalendarViewScreenState extends State<CalendarViewScreen> {
   late DateTime currentMonth;
   late DateTime selectedDate;
+  final TextEditingController searchController = TextEditingController();
+  String selectedStatus = 'all';
+  String selectedPriority = 'all';
 
   @override
   void initState() {
     super.initState();
 
-    currentMonth = DateTime(2026, 6, 1);
-    selectedDate = DateTime(2026, 6, 10);
+    final today = DateTime.now();
+    currentMonth = DateTime(today.year, today.month, 1);
+    selectedDate = DateTime(today.year, today.month, today.day);
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
   }
 
   void goToPreviousMonth() {
@@ -47,29 +60,76 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
   }
 
   List<MockTask> getTasksByDate(DateTime date) {
-    return widget.tasks.where((task) {
-      final taskDate = parseTaskDate(task.dueDate);
-      return taskDate.day == date.day &&
+    return filteredTasks.where((task) {
+      final taskDate = parseTaskDate(
+        task.dueDateFull.isNotEmpty ? task.dueDateFull : task.dueDate,
+      );
+      return taskDate != null &&
+          taskDate.day == date.day &&
           taskDate.month == date.month &&
           taskDate.year == date.year;
     }).toList();
   }
 
   List<MockTask> getTasksForDay(int day) {
-    return widget.tasks.where((task) {
-      final taskDate = parseTaskDate(task.dueDate);
-      return taskDate.day == day &&
+    return filteredTasks.where((task) {
+      final taskDate = parseTaskDate(
+        task.dueDateFull.isNotEmpty ? task.dueDateFull : task.dueDate,
+      );
+      return taskDate != null &&
+          taskDate.day == day &&
           taskDate.month == currentMonth.month &&
           taskDate.year == currentMonth.year;
     }).toList();
   }
 
-  DateTime parseTaskDate(String dueDate) {
+  DateTime? parseTaskDate(String dueDate) {
     final parts = dueDate.split('/');
-    final day = int.tryParse(parts[0]) ?? 1;
-    final month = int.tryParse(parts[1]) ?? 1;
+    if (parts.length < 2) return null;
+    final day = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final year = parts.length >= 3
+        ? int.tryParse(parts[2])
+        : DateTime.now().year;
+    if (day == null || month == null || year == null) return null;
 
-    return DateTime(2026, month, day);
+    final parsed = DateTime(year, month, day);
+    if (parsed.day != day || parsed.month != month || parsed.year != year) {
+      return null;
+    }
+    return parsed;
+  }
+
+  List<MockTask> get filteredTasks {
+    final search = normalizeSearchText(searchController.text);
+    return widget.tasks.where((task) {
+      final matchesStatus =
+          selectedStatus == 'all' || task.status == selectedStatus;
+      final matchesPriority =
+          selectedPriority == 'all' || task.priority == selectedPriority;
+      final matchesSearch =
+          search.isEmpty ||
+          normalizeSearchText(task.title).contains(search) ||
+          normalizeSearchText(task.description).contains(search) ||
+          normalizeSearchText(task.assigneeName).contains(search);
+
+      return matchesStatus && matchesPriority && matchesSearch;
+    }).toList();
+  }
+
+  List<String> get statusOptions {
+    final statuses = widget.tasks.map((task) => task.status).toSet().toList();
+    statuses.sort((first, second) {
+      final firstIndex = kanbanColumns.indexOf(first);
+      final secondIndex = kanbanColumns.indexOf(second);
+      if (firstIndex == -1 && secondIndex == -1) {
+        return first.compareTo(second);
+      }
+      if (firstIndex == -1) return 1;
+      if (secondIndex == -1) return -1;
+      return firstIndex.compareTo(secondIndex);
+    });
+    return statuses;
   }
 
   int get daysInMonth {
@@ -99,16 +159,29 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
     return '${monthNames[currentMonth.month - 1]}, ${currentMonth.year}';
   }
 
+  Future<void> openTaskDetail(MockTask task) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TaskDetailScreen(
+          task: task,
+          currentUser: widget.user,
+          workspaceId: widget.project.workspaceId,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final selectedTasks = getTasksByDate(selectedDate);
-    final totalDueTasks = widget.tasks.length;
-    final highTasks = widget.tasks
+    final visibleTasks = filteredTasks;
+    final totalDueTasks = visibleTasks.length;
+    final highTasks = visibleTasks
         .where((task) => task.priority == 'High')
         .length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       bottomNavigationBar: _CalendarBottomNavBar(
         user: widget.user,
         project: widget.project,
@@ -138,6 +211,24 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
 
                     const SizedBox(height: 16),
 
+                    _CalendarFilterCard(
+                      searchController: searchController,
+                      statuses: statusOptions,
+                      selectedStatus: selectedStatus,
+                      selectedPriority: selectedPriority,
+                      visibleCount: visibleTasks.length,
+                      totalCount: widget.tasks.length,
+                      onSearchChanged: (_) => setState(() {}),
+                      onStatusChanged: (value) {
+                        setState(() => selectedStatus = value);
+                      },
+                      onPriorityChanged: (value) {
+                        setState(() => selectedPriority = value);
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
                     _CalendarCard(
                       daysInMonth: daysInMonth,
                       firstWeekdayOfMonth: firstWeekdayOfMonth,
@@ -162,10 +253,10 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
                         Expanded(
                           child: Text(
                             'Việc cần xong ngày ${formatFullDate(selectedDate)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF111827),
+                              color: context.appTextColor,
                             ),
                           ),
                         ),
@@ -175,13 +266,13 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEDE9FE),
+                            color: const Color(0xFFE0E7FF),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '${selectedTasks.length} task',
                             style: const TextStyle(
-                              color: Color(0xFF6D28D9),
+                              color: Color(0xFF4338CA),
                               fontWeight: FontWeight.w900,
                               fontSize: 12,
                             ),
@@ -196,7 +287,10 @@ class _CalendarViewScreenState extends State<CalendarViewScreen> {
                       const _EmptySelectedDate()
                     else
                       ...selectedTasks.map(
-                        (task) => _CalendarTaskCard(task: task),
+                        (task) => _CalendarTaskCard(
+                          task: task,
+                          onTap: () => openTaskDetail(task),
+                        ),
                       ),
                   ],
                 ),
@@ -236,7 +330,7 @@ class _CalendarHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -377,6 +471,155 @@ class _HeaderStatCard extends StatelessWidget {
   }
 }
 
+class _CalendarFilterCard extends StatelessWidget {
+  final TextEditingController searchController;
+  final List<String> statuses;
+  final String selectedStatus;
+  final String selectedPriority;
+  final int visibleCount;
+  final int totalCount;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String> onStatusChanged;
+  final ValueChanged<String> onPriorityChanged;
+
+  const _CalendarFilterCard({
+    required this.searchController,
+    required this.statuses,
+    required this.selectedStatus,
+    required this.selectedPriority,
+    required this.visibleCount,
+    required this.totalCount,
+    required this.onSearchChanged,
+    required this.onStatusChanged,
+    required this.onPriorityChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.05,
+            ),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tìm và lọc lịch',
+                  style: TextStyle(
+                    color: context.appTextColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0E7FF),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$visibleCount/$totalCount task',
+                  style: const TextStyle(
+                    color: Color(0xFF4338CA),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: searchController,
+            onChanged: onSearchChanged,
+            decoration: _calendarInputDecoration(
+              'Tìm tên task, mô tả hoặc người thực hiện',
+              icon: Icons.search_rounded,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('calendar-status-$selectedStatus'),
+                  initialValue: selectedStatus,
+                  isExpanded: true,
+                  decoration: _calendarInputDecoration('Trạng thái'),
+                  items: [
+                    const DropdownMenuItem(value: 'all', child: Text('Tất cả')),
+                    ...statuses.map(
+                      (status) => DropdownMenuItem(
+                        value: status,
+                        child: Text(status, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) onStatusChanged(value);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('calendar-priority-$selectedPriority'),
+                  initialValue: selectedPriority,
+                  isExpanded: true,
+                  decoration: _calendarInputDecoration('Ưu tiên'),
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('Tất cả')),
+                    DropdownMenuItem(value: 'High', child: Text('Cao')),
+                    DropdownMenuItem(
+                      value: 'Medium',
+                      child: Text('Trung bình'),
+                    ),
+                    DropdownMenuItem(value: 'Low', child: Text('Thấp')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) onPriorityChanged(value);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+InputDecoration _calendarInputDecoration(String label, {IconData? icon}) {
+  return InputDecoration(
+    labelText: label,
+    prefixIcon: icon == null ? null : Icon(icon),
+    filled: true,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+      borderSide: BorderSide.none,
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+  );
+}
+
 class _MonthController extends StatelessWidget {
   final String title;
   final VoidCallback onPrevious;
@@ -397,8 +640,8 @@ class _MonthController extends StatelessWidget {
           child: Center(
             child: Text(
               title,
-              style: const TextStyle(
-                color: Color(0xFF111827),
+              style: TextStyle(
+                color: context.appTextColor,
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
               ),
@@ -426,17 +669,19 @@ class _RoundIconButton extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appSurface,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(
+                alpha: context.isDarkMode ? 0.22 : 0.06,
+              ),
               blurRadius: 14,
               offset: const Offset(0, 7),
             ),
           ],
         ),
-        child: Icon(icon, color: const Color(0xFF7C3AED), size: 28),
+        child: Icon(icon, color: const Color(0xFF4F46E5), size: 28),
       ),
     );
   }
@@ -466,11 +711,13 @@ class _CalendarCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurface,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.06,
+            ),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -545,8 +792,8 @@ class _WeekdayLabel extends StatelessWidget {
       child: Center(
         child: Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF6B7280),
+          style: TextStyle(
+            color: context.appMutedTextColor,
             fontWeight: FontWeight.w900,
             fontSize: 12,
           ),
@@ -581,12 +828,14 @@ class _CalendarDayCell extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF7C3AED) : const Color(0xFFF9FAFB),
+          color: isSelected
+              ? const Color(0xFF4F46E5)
+              : context.appSurfaceContainer,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF7C3AED)
-                : const Color(0xFFE5E7EB),
+                ? const Color(0xFF4F46E5)
+                : context.appBorderColor,
           ),
         ),
         child: Column(
@@ -595,7 +844,7 @@ class _CalendarDayCell extends StatelessWidget {
             Text(
               '$day',
               style: TextStyle(
-                color: isSelected ? Colors.white : const Color(0xFF111827),
+                color: isSelected ? Colors.white : context.appTextColor,
                 fontWeight: FontWeight.w900,
                 fontSize: 15,
               ),
@@ -641,11 +890,13 @@ class _PriorityLegend extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurface,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.2 : 0.04,
+            ),
             blurRadius: 14,
             offset: const Offset(0, 7),
           ),
@@ -677,8 +928,8 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF374151),
+          style: TextStyle(
+            color: context.appTextColor,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),
@@ -690,8 +941,9 @@ class _LegendItem extends StatelessWidget {
 
 class _CalendarTaskCard extends StatelessWidget {
   final MockTask task;
+  final VoidCallback onTap;
 
-  const _CalendarTaskCard({required this.task});
+  const _CalendarTaskCard({required this.task, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -700,122 +952,132 @@ class _CalendarTaskCard extends StatelessWidget {
         ? 0.0
         : task.checklistDone / task.checklistTotal;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 7,
-            height: 88,
-            decoration: BoxDecoration(
-              color: config.color,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                    height: 1.25,
-                  ),
+    return Semantics(
+      button: true,
+      label: 'Mở chi tiết task ${task.title}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.appSurface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha: context.isDarkMode ? 0.22 : 0.06,
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: const Color(0xFF6366F1),
-                      child: Text(
-                        task.assigneeAvatar,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        task.assigneeName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF6B7280),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: config.color.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        config.label,
-                        style: TextStyle(
-                          color: config.color,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
+                blurRadius: 16,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 7,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: config.color,
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                const SizedBox(height: 10),
-                Row(
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${task.checklistDone}/${task.checklistTotal}',
-                      style: const TextStyle(
-                        color: Color(0xFF374151),
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                      task.title,
+                      style: TextStyle(
+                        color: context.appTextColor,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        height: 1.25,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 6,
-                          backgroundColor: const Color(0xFFE5E7EB),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFF7C3AED),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor: const Color(0xFF6366F1),
+                          child: Text(
+                            task.assigneeAvatar,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            task.assigneeName,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.appMutedTextColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: config.color.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            config.label,
+                            style: TextStyle(
+                              color: config.color,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text(
+                          '${task.checklistDone}/${task.checklistTotal}',
+                          style: TextStyle(
+                            color: context.appTextColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 6,
+                              backgroundColor: context.appBorderColor,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFF4F46E5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -851,29 +1113,31 @@ class _EmptySelectedDate extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.2 : 0.04,
+            ),
             blurRadius: 14,
             offset: const Offset(0, 7),
           ),
         ],
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(
             Icons.event_available_outlined,
             size: 44,
-            color: Color(0xFF9CA3AF),
+            color: context.appMutedTextColor,
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           Text(
             'Không có task nào đến hạn trong ngày này',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Color(0xFF6B7280),
+              color: context.appMutedTextColor,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -899,8 +1163,6 @@ class _CalendarBottomNavBar extends StatelessWidget {
     return NavigationBar(
       selectedIndex: 2,
       height: 72,
-      backgroundColor: Colors.white,
-      indicatorColor: const Color(0xFFEDE9FE),
       onDestinationSelected: (index) {
         if (index == 0) {
           AppNavigation.goHome(context);

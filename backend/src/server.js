@@ -7,6 +7,7 @@ const mysql = require('mysql2/promise');
 loadEnv();
 
 const app = express();
+const realtimeClients = new Map();
 const port = Number(process.env.PORT || 3000);
 const jwtSecret = process.env.JWT_SECRET || 'development-secret-change-me';
 const jwtTtlSeconds = Number(process.env.JWT_EXPIRES_IN_SECONDS || 604800);
@@ -225,6 +226,38 @@ app.get('/api/payments/vnpay/ipn', asyncHandler(async (req, res) => {
 }));
 
 app.use('/api', requireAuth);
+
+app.get('/api/realtime/events', (req, res) => {
+  const clientId = makeId('rt');
+  const client = { id: clientId, userId: req.user.id, res };
+
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+  res.write('retry: 2000\n\n');
+
+  realtimeClients.set(clientId, client);
+  writeRealtimeEvent(client, 'realtime.connected', {
+    userId: req.user.id,
+    connectedAt: new Date().toISOString(),
+  });
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(': heartbeat\n\n');
+  }, 25000);
+
+  const close = () => {
+    clearInterval(heartbeat);
+    realtimeClients.delete(clientId);
+    if (!res.writableEnded) res.end();
+  };
+
+  req.once('close', close);
+  req.once('aborted', close);
+});
 
 app.get('/api/auth/me', asyncHandler(async (req, res) => {
   res.json({ user: await getUserById(req.user.id) });
@@ -498,7 +531,13 @@ app.post('/api/chat/conversations/direct', asyncHandler(async (req, res) => {
   );
   await ensureConversationMembers(conversationId, [req.user.id, targetUser.id], req.user.id);
 
-  res.status(201).json(await getConversationSummary(conversationId, req.user));
+  const conversation = await getConversationSummary(conversationId, req.user);
+  publishRealtimeEvent(
+    conversation.members.map((member) => member.userId),
+    'chat.conversation.created',
+    { conversationId },
+  );
+  res.status(201).json(conversation);
 }));
 
 app.post('/api/chat/conversations/group', asyncHandler(async (req, res) => {
@@ -522,7 +561,13 @@ app.post('/api/chat/conversations/group', asyncHandler(async (req, res) => {
   );
   await ensureConversationMembers(conversationId, members, req.user.id);
 
-  res.status(201).json(await getConversationSummary(conversationId, req.user));
+  const conversation = await getConversationSummary(conversationId, req.user);
+  publishRealtimeEvent(
+    conversation.members.map((member) => member.userId),
+    'chat.conversation.created',
+    { conversationId },
+  );
+  res.status(201).json(conversation);
 }));
 
 app.get('/api/chat/conversations/:id/messages', asyncHandler(async (req, res) => {
@@ -561,7 +606,37 @@ app.post('/api/chat/conversations/:id/messages', asyncHandler(async (req, res) =
   await notifyConversationMembers(req.params.id, req.user.id, String(content).trim());
 
   const rows = await query(`${chatMessageSelectSql()} WHERE m.id = ? LIMIT 1`, [messageId]);
-  res.status(201).json(mapChatMessage(rows[0]));
+  const message = mapChatMessage(rows[0]);
+  const members = await getConversationMembers(req.params.id);
+  publishRealtimeEvent(
+    members
+      .map((member) => member.userId)
+      .filter((userId) => userId !== req.user.id),
+    'chat.message.created',
+    message,
+  );
+  res.status(201).json(message);
+}));
+
+app.post('/api/chat/conversations/:id/typing', asyncHandler(async (req, res) => {
+  await assertConversationMember(req.user, req.params.id);
+  const members = await getConversationMembers(req.params.id);
+  const isTyping = req.body.isTyping === true;
+
+  publishRealtimeEvent(
+    members
+      .map((member) => member.userId)
+      .filter((userId) => userId !== req.user.id),
+    'chat.typing',
+    {
+      conversationId: req.params.id,
+      userId: req.user.id,
+      userName: req.user.fullName,
+      isTyping,
+    },
+  );
+
+  res.json({ ok: true });
 }));
 
 app.patch('/api/chat/conversations/:id/read', asyncHandler(async (req, res) => {
@@ -888,6 +963,7 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
     await assertWorkspaceMember(project.workspaceId, assignee.id);
   }
   const listId = await getListIdByName(projectId, status);
+  await assertTaskListCapacity(listId);
   const taskId = makeId('t');
 
   await execute(
@@ -1025,6 +1101,10 @@ app.patch('/api/tasks/:id/status', asyncHandler(async (req, res) => {
   const current = await getTaskById(req.params.id);
   const listId = await getListIdByName(current.projectId, status);
 
+  if (listId !== current.listId) {
+    await assertTaskListCapacity(listId, { excludeTaskId: current.id });
+  }
+
   await execute('UPDATE tasks SET list_id = ? WHERE id = ?', [listId, req.params.id]);
   await logTaskAction(
     req.params.id,
@@ -1124,6 +1204,15 @@ app.post('/api/requirements/:id/submit', asyncHandler(async (req, res) => {
   );
 
   await logTaskAction(requirement.task_id, req.user.id, 'APPROVAL_SUBMITTED', 'Gửi yêu cầu duyệt requirement', `Requirement “${requirement.title}” được gửi duyệt.`);
+  await notifyWorkspaceManagersOfApproval({
+    workspaceId: project.workspaceId,
+    submitterId: req.user.id,
+    submitterName: req.user.fullName,
+    taskId: requirement.task_id,
+    taskTitle: task.title,
+    projectId: requirement.project_id,
+    requirementTitle: requirement.title,
+  });
 
   res.status(201).json(await getApprovalRequestById(requestId));
 }));
@@ -2454,6 +2543,34 @@ async function getTaskListById(id) {
   return mapTaskList(rows[0]);
 }
 
+async function assertTaskListCapacity(listId, { excludeTaskId = null } = {}) {
+  const list = await getTaskListById(listId);
+  if (!list.isWipEnabled || list.wipLimit == null) return list;
+
+  const params = [listId];
+  let excludeClause = '';
+  if (excludeTaskId) {
+    excludeClause = 'AND id <> ?';
+    params.push(excludeTaskId);
+  }
+
+  const [countRow] = await query(
+    `SELECT COUNT(*) AS count
+     FROM tasks
+     WHERE list_id = ? ${excludeClause}`,
+    params,
+  );
+  const currentCount = Number(countRow.count || 0);
+  if (currentCount >= list.wipLimit) {
+    throw httpError(
+      409,
+      `Cột “${list.name}” chỉ cho phép tối đa ${list.wipLimit} công việc. Hãy chuyển bớt task hoặc tăng giới hạn WIP trước khi tiếp tục.`,
+    );
+  }
+
+  return list;
+}
+
 async function getTaskById(id) {
   const { sql, params } = taskSelectSql({ taskId: id });
   const rows = await query(sql, params);
@@ -2787,12 +2904,96 @@ async function insertActivity({ workspaceId, userId, actionType, title, descript
   );
 }
 
+function writeRealtimeEvent(client, event, data) {
+  if (!client || client.res.writableEnded) return false;
+  try {
+    client.res.write(`event: ${event}\n`);
+    client.res.write(`data: ${JSON.stringify(data ?? {})}\n\n`);
+    return true;
+  } catch (_) {
+    realtimeClients.delete(client.id);
+    return false;
+  }
+}
+
+function publishRealtimeEvent(userIds, event, data) {
+  const targets = new Set((userIds || []).filter(Boolean).map(String));
+  if (targets.size === 0) return;
+
+  for (const client of realtimeClients.values()) {
+    if (targets.has(client.userId)) {
+      writeRealtimeEvent(client, event, data);
+    }
+  }
+}
+
 async function createNotification({ targetUserId, title, message, type, taskId = null, projectId = null }) {
+  const notificationId = makeId('noti');
   await execute(
     `INSERT INTO notifications (id, target_user_id, title, message, type, task_id, project_id)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [makeId('noti'), targetUserId, title, message, type, taskId, projectId],
+    [notificationId, targetUserId, title, message, type, taskId, projectId],
   );
+
+  publishRealtimeEvent([targetUserId], 'notification.created', {
+    id: notificationId,
+    targetUserId,
+    title,
+    message,
+    type,
+    taskId,
+    projectId,
+  });
+
+  return notificationId;
+}
+
+async function notifyWorkspaceManagersOfApproval({
+  workspaceId,
+  submitterId,
+  submitterName,
+  taskId,
+  taskTitle,
+  projectId,
+  requirementTitle,
+}) {
+  const managers = await query(
+    `SELECT DISTINCT manager_id
+     FROM (
+       SELECT u.id AS manager_id
+       FROM users u
+       WHERE u.role = 'Admin' AND u.is_active = TRUE
+
+       UNION
+
+       SELECT u.id AS manager_id
+       FROM workspace_members wm
+       JOIN users u ON u.id = wm.user_id
+       WHERE wm.workspace_id = ?
+         AND u.is_active = TRUE
+         AND (u.role = 'Manager' OR wm.member_role IN ('Manager', 'Owner'))
+
+       UNION
+
+       SELECT u.id AS manager_id
+       FROM workspaces w
+       JOIN users u ON u.id = w.owner_id
+       WHERE w.id = ? AND u.is_active = TRUE
+     ) workspace_managers
+     WHERE manager_id <> ?`,
+    [workspaceId, workspaceId, submitterId],
+  );
+
+  for (const manager of managers) {
+    await createNotification({
+      targetUserId: manager.manager_id,
+      title: 'Có yêu cầu mới cần duyệt',
+      message: `${submitterName} đã gửi yêu cầu “${requirementTitle}” trong task “${taskTitle}”.`,
+      type: 'APPROVAL_SUBMITTED',
+      taskId,
+      projectId,
+    });
+  }
 }
 
 async function getConversationSummaries(user, filters = {}) {

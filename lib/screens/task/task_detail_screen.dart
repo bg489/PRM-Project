@@ -278,7 +278,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: Text(task.title),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         actions: [
           if (canEditTask)
@@ -339,7 +339,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               trailing: Text(
                 '$checklistDone/${checklistItems.length}',
                 style: const TextStyle(
-                  color: Color(0xFF7C3AED),
+                  color: Color(0xFF4F46E5),
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -351,11 +351,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     const Text('Chưa có checklist')
                   else
                     ...checklistItems.map((item) {
-                      return CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: item.isCompleted,
-                        onChanged: (_) => toggleChecklist(item),
-                        title: Text(item.title),
+                      return Material(
+                        color: Colors.transparent,
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: item.isCompleted,
+                          onChanged: (_) => toggleChecklist(item),
+                          title: Text(item.title),
+                        ),
                       );
                     }),
                 ],
@@ -509,7 +512,7 @@ class _OverviewCard extends StatelessWidget {
                 label: task.priority,
                 color: _priorityColor(task.priority),
               ),
-              _Badge(label: task.status, color: const Color(0xFF7C3AED)),
+              _Badge(label: task.status, color: const Color(0xFF4F46E5)),
               _Badge(
                 label: 'Hạn: ${task.dueDate}',
                 color: const Color(0xFF2563EB),
@@ -591,7 +594,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(

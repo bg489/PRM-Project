@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 72,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                      colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                     ),
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
@@ -261,7 +261,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Ink(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                                colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                               ),
                               borderRadius: BorderRadius.circular(16),
                             ),

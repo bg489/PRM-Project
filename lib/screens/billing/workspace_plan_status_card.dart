@@ -76,12 +76,12 @@ class _WorkspacePlanStatusCardState extends State<WorkspacePlanStatusCard> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF312E81), Color(0xFF7C3AED)],
+          colors: [Color(0xFF312E81), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withOpacity(0.25),
+            color: const Color(0xFF4F46E5).withOpacity(0.25),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -222,7 +222,7 @@ class _WorkspacePlanStatusCardState extends State<WorkspacePlanStatusCard> {
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF6D28D9),
+                      foregroundColor: const Color(0xFF4338CA),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),

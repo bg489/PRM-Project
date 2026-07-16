@@ -21,6 +21,8 @@ import '../billing/workspace_plan_status_card.dart';
 import '../chat/chat_list_screen.dart';
 import 'workspace_members_screen.dart';
 import '../../utils/app_notification_service.dart';
+import '../../services/app_realtime_service.dart';
+import '../../utils/app_theme.dart';
 
 class WorkspaceDashboardScreen extends StatefulWidget {
   final MockUser user;
@@ -50,6 +52,7 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
   bool isLoading = true;
   String? errorMessage;
   Timer? notificationSyncTimer;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   @override
   void initState() {
@@ -58,14 +61,31 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
     loadDashboard();
     loadHeaderCounts();
     unawaited(syncAccountNotifications(scheduleDeadlines: true));
+    unawaited(appRealtimeService.connect(widget.user.id));
+    realtimeSubscription = appRealtimeService.events.listen(
+      handleRealtimeEvent,
+    );
     notificationSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       unawaited(syncAccountNotifications());
     });
   }
 
+  void handleRealtimeEvent(RealtimeEvent event) {
+    switch (event.type) {
+      case 'notification.created':
+        unawaited(syncAccountNotifications());
+        break;
+      case 'chat.message.created':
+      case 'chat.conversation.created':
+        unawaited(loadHeaderCounts());
+        break;
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(appRealtimeService.reconnect());
       unawaited(syncAccountNotifications(scheduleDeadlines: true));
     }
   }
@@ -433,9 +453,9 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
       builder: (bottomSheetContext) {
         return Container(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
+          decoration: BoxDecoration(
+            color: bottomSheetContext.appSurface,
+            borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(28),
               topRight: Radius.circular(28),
             ),
@@ -452,10 +472,10 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 'Bạn muốn tạo gì?',
                 style: TextStyle(
-                  color: Color(0xFF111827),
+                  color: bottomSheetContext.appTextColor,
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                 ),
@@ -468,12 +488,12 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEDE9FE),
+                      color: const Color(0xFFE0E7FF),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(
                       Icons.workspaces_rounded,
-                      color: Color(0xFF7C3AED),
+                      color: Color(0xFF4F46E5),
                     ),
                   ),
                   title: const Text(
@@ -556,6 +576,8 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
   @override
   void dispose() {
     notificationSyncTimer?.cancel();
+    realtimeSubscription?.cancel();
+    unawaited(appRealtimeService.disconnect());
     WidgetsBinding.instance.removeObserver(this);
     workspaceSearchController.dispose();
     projectSearchController.dispose();
@@ -565,10 +587,7 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF5F7FB),
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final visibleWorkspaces = filteredWorkspaces;
@@ -578,14 +597,13 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
         ? 0
         : getWorkspaceProjectCount(selectedWorkspace.id);
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
       floatingActionButton:
           RolePermissions.canCreateWorkspace(widget.user) ||
               (selectedWorkspace != null &&
                   RolePermissions.canCreateProject(widget.user))
           ? FloatingActionButton(
               onPressed: openCreateMenu,
-              backgroundColor: const Color(0xFF7C3AED),
+              backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               child: const Icon(Icons.add_rounded, size: 30),
             )
@@ -758,7 +776,7 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF111827),
+                                color: context.appTextColor,
                               ),
                         ),
                       ),
@@ -872,13 +890,13 @@ class _WorkspaceDashboardScreenState extends State<WorkspaceDashboardScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Dự án đang thực hiện',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF111827),
+                            color: context.appTextColor,
                           ),
                         ),
                       ),
@@ -1008,7 +1026,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -1053,18 +1071,21 @@ class _Header extends StatelessWidget {
           _HeaderIcon(
             icon: Icons.task_alt_rounded,
             badgeCount: taskCount,
+            tooltip: 'My Tasks',
             onTap: onMyTasksTap,
           ),
           const SizedBox(width: 10),
           _HeaderIcon(
             icon: Icons.chat_bubble_outline_rounded,
             badgeCount: unreadChatCount,
+            tooltip: 'Tin nhắn',
             onTap: onChatTap,
           ),
           const SizedBox(width: 10),
           _HeaderIcon(
             icon: Icons.notifications_none_rounded,
             badgeCount: unreadNotificationCount,
+            tooltip: 'Thông báo',
             onTap: onNotificationsTap,
           ),
         ],
@@ -1076,11 +1097,13 @@ class _Header extends StatelessWidget {
 class _HeaderIcon extends StatelessWidget {
   final IconData icon;
   final int badgeCount;
+  final String tooltip;
   final VoidCallback onTap;
 
   const _HeaderIcon({
     required this.icon,
     required this.badgeCount,
+    required this.tooltip,
     required this.onTap,
   });
 
@@ -1089,17 +1112,20 @@ class _HeaderIcon extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.16),
-              borderRadius: BorderRadius.circular(16),
+        Tooltip(
+          message: tooltip,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
             ),
-            child: Icon(icon, color: Colors.white, size: 24),
           ),
         ),
         if (badgeCount > 0)
@@ -1157,11 +1183,13 @@ class _DashboardFilterCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.055),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.055,
+            ),
             blurRadius: 16,
             offset: const Offset(0, 7),
           ),
@@ -1182,7 +1210,7 @@ class _DashboardFilterCard extends StatelessWidget {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: selectedCountFilter,
+                  initialValue: selectedCountFilter,
                   isExpanded: true,
                   decoration: _dashboardInputDecoration(countLabel),
                   items: countItems,
@@ -1194,7 +1222,7 @@ class _DashboardFilterCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: selectedSort,
+                  initialValue: selectedSort,
                   isExpanded: true,
                   decoration: _dashboardInputDecoration('Sắp xếp'),
                   items: sortItems,
@@ -1221,13 +1249,13 @@ class _SoftCountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDE9FE),
+        color: const Color(0xFFE0E7FF),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: Color(0xFF6D28D9),
+          color: Color(0xFF4338CA),
           fontWeight: FontWeight.w700,
           fontSize: 13,
         ),
@@ -1248,9 +1276,9 @@ class _DashboardEmptyState extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: context.appBorderColor),
       ),
       child: Column(
         children: [
@@ -1259,8 +1287,8 @@ class _DashboardEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF6B7280),
+            style: TextStyle(
+              color: context.appMutedTextColor,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1293,9 +1321,9 @@ class _NoWorkspaceCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: context.appBorderColor),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF312E81).withValues(alpha: 0.08),
@@ -1314,7 +1342,7 @@ class _NoWorkspaceCard extends StatelessWidget {
                 height: 54,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                    colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                   ),
                   borderRadius: BorderRadius.circular(18),
                 ),
@@ -1325,14 +1353,14 @@ class _NoWorkspaceCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Bạn chưa có workspace',
                       style: TextStyle(
-                        color: Color(0xFF111827),
+                        color: context.appTextColor,
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1386,7 +1414,7 @@ class _NoWorkspaceCard extends StatelessWidget {
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Tạo workspace đầu tiên'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -1432,7 +1460,6 @@ InputDecoration _dashboardInputDecoration(String label, {IconData? icon}) {
     labelText: label,
     prefixIcon: icon == null ? null : Icon(icon),
     filled: true,
-    fillColor: const Color(0xFFF3F4F6),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -1462,15 +1489,17 @@ class _WorkspaceCard extends StatelessWidget {
       duration: const Duration(milliseconds: 220),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: isSelected ? const Color(0xFF7C3AED) : Colors.transparent,
+          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.06,
+            ),
             blurRadius: 16,
             offset: const Offset(0, 7),
           ),
@@ -1484,8 +1513,8 @@ class _WorkspaceCard extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isSelected
-                    ? [const Color(0xFF2563EB), const Color(0xFF9333EA)]
-                    : [const Color(0xFF60A5FA), const Color(0xFFA78BFA)],
+                    ? [const Color(0xFF2563EB), const Color(0xFF4F46E5)]
+                    : [const Color(0xFF60A5FA), const Color(0xFF4F46E5)],
               ),
               borderRadius: BorderRadius.circular(18),
             ),
@@ -1506,8 +1535,8 @@ class _WorkspaceCard extends StatelessWidget {
               children: [
                 Text(
                   workspace.name,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                   ),
@@ -1558,16 +1587,16 @@ class _WorkspaceCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.folder_open_outlined,
                             size: 16,
-                            color: Color(0xFF6B7280),
+                            color: context.appMutedTextColor,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '$projectCount dự án',
-                            style: const TextStyle(
-                              color: Color(0xFF6B7280),
+                            style: TextStyle(
+                              color: context.appMutedTextColor,
                               fontSize: 13,
                             ),
                           ),
@@ -1587,7 +1616,7 @@ class _WorkspaceCard extends StatelessWidget {
                   tooltip: 'Chỉnh sửa workspace',
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_rounded),
-                  color: const Color(0xFF7C3AED),
+                  color: const Color(0xFF4F46E5),
                 ),
             ],
           ),
@@ -1613,11 +1642,13 @@ class _ProjectCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appSurfaceContainer,
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.07),
+              color: Colors.black.withValues(
+                alpha: context.isDarkMode ? 0.24 : 0.07,
+              ),
               blurRadius: 18,
               offset: const Offset(0, 9),
             ),
@@ -1631,8 +1662,8 @@ class _ProjectCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     project.name,
-                    style: const TextStyle(
-                      color: Color(0xFF111827),
+                    style: TextStyle(
+                      color: context.appTextColor,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1644,8 +1675,8 @@ class _ProjectCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               project.code,
-              style: const TextStyle(
-                color: Color(0xFF6B7280),
+              style: TextStyle(
+                color: context.appMutedTextColor,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1653,10 +1684,10 @@ class _ProjectCard extends StatelessWidget {
 
             Row(
               children: [
-                const Text(
+                Text(
                   'Tiến độ',
                   style: TextStyle(
-                    color: Color(0xFF374151),
+                    color: context.appMutedTextColor,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1716,16 +1747,16 @@ class _ProjectCard extends StatelessWidget {
                   children: [
                     Text(
                       'Hạn: ${project.deadline}',
-                      style: const TextStyle(
-                        color: Color(0xFF6B7280),
+                      style: TextStyle(
+                        color: context.appMutedTextColor,
                         fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${project.completedTasks}/${project.totalTasks} tasks',
-                      style: const TextStyle(
-                        color: Color(0xFF111827),
+                      style: TextStyle(
+                        color: context.appTextColor,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
                       ),
@@ -1744,7 +1775,7 @@ class _ProjectCard extends StatelessWidget {
     final colors = [
       const Color(0xFF818CF8),
       const Color(0xFF60A5FA),
-      const Color(0xFFC084FC),
+      const Color(0xFF6366F1),
       const Color(0xFFF472B6),
       const Color(0xFF34D399),
     ];
@@ -1771,8 +1802,6 @@ class _BottomNavBar extends StatelessWidget {
     return NavigationBar(
       selectedIndex: 0,
       height: 72,
-      backgroundColor: Colors.white,
-      indicatorColor: const Color(0xFFEDE9FE),
       onDestinationSelected: (index) {
         if (index == 0) {
           return;

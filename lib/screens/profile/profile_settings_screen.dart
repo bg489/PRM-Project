@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/app_notification_service.dart';
 import '../../utils/app_theme_controller.dart';
+import '../../utils/app_theme.dart';
 import '../user/security_settings_screen.dart';
 import '../../utils/app_language_controller.dart';
 import '../../utils/app_text.dart';
@@ -287,7 +288,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       animation: appLanguageController,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFFF5F7FB),
           bottomNavigationBar: widget.project == null
               ? null
               : _ProfileBottomNavBar(
@@ -549,24 +549,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF9FAFB),
+                              color: context.appSurfaceContainer,
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color(0xFFE5E7EB),
-                              ),
+                              border: Border.all(color: context.appBorderColor),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.verified_user_rounded,
                                   color: Color(0xFF22C55E),
                                 ),
-                                SizedBox(width: 10),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     'Phiên đăng nhập được lưu trên thiết bị khi bạn bật “Ghi nhớ đăng nhập”',
                                     style: TextStyle(
-                                      color: Color(0xFF374151),
+                                      color: context.appTextColor,
                                       fontWeight: FontWeight.w700,
                                       height: 1.35,
                                     ),
@@ -631,7 +629,7 @@ class _ProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -699,11 +697,13 @@ class _ProfileMainCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.06,
+            ),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -718,7 +718,7 @@ class _ProfileMainCard extends StatelessWidget {
                 height: 92,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                    colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                   ),
                   borderRadius: BorderRadius.circular(32),
                 ),
@@ -742,7 +742,10 @@ class _ProfileMainCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFF22C55E),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white, width: 3),
+                    border: Border.all(
+                      color: context.appSurfaceContainer,
+                      width: 3,
+                    ),
                   ),
                   child: const Icon(
                     Icons.check_rounded,
@@ -757,8 +760,8 @@ class _ProfileMainCard extends StatelessWidget {
           Text(
             user.fullName,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF111827),
+            style: TextStyle(
+              color: context.appTextColor,
               fontSize: 22,
               fontWeight: FontWeight.w900,
             ),
@@ -767,8 +770,8 @@ class _ProfileMainCard extends StatelessWidget {
           Text(
             user.email,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF6B7280),
+            style: TextStyle(
+              color: context.appMutedTextColor,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -781,7 +784,7 @@ class _ProfileMainCard extends StatelessWidget {
               _ProfileChip(
                 icon: Icons.badge_outlined,
                 label: user.role,
-                color: const Color(0xFF7C3AED),
+                color: const Color(0xFF4F46E5),
               ),
               _ProfileChip(
                 icon: Icons.folder_open_outlined,
@@ -812,7 +815,7 @@ class _ProfileChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: context.isDarkMode ? 0.22 : 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -852,11 +855,13 @@ class _StatisticCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.055),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.055,
+            ),
             blurRadius: 16,
             offset: const Offset(0, 7),
           ),
@@ -868,7 +873,7 @@ class _StatisticCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: context.isDarkMode ? 0.22 : 0.12),
               borderRadius: BorderRadius.circular(15),
             ),
             child: Icon(icon, color: color),
@@ -881,8 +886,8 @@ class _StatisticCard extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
@@ -891,8 +896,8 @@ class _StatisticCard extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
+                  style: TextStyle(
+                    color: context.appMutedTextColor,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -923,11 +928,13 @@ class _SectionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appSurfaceContainer,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(
+              alpha: context.isDarkMode ? 0.22 : 0.06,
+            ),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -937,13 +944,13 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                   ),
@@ -988,8 +995,8 @@ class _SwitchSettingTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color: context.appTextColor,
                     fontWeight: FontWeight.w900,
                     fontSize: 15,
                   ),
@@ -997,8 +1004,8 @@ class _SwitchSettingTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
+                  style: TextStyle(
+                    color: context.appMutedTextColor,
                     fontSize: 12,
                     height: 1.35,
                     fontWeight: FontWeight.w600,
@@ -1009,7 +1016,7 @@ class _SwitchSettingTile extends StatelessWidget {
           ),
           Switch(
             value: value,
-            activeColor: const Color(0xFF7C3AED),
+            activeThumbColor: const Color(0xFF4F46E5),
             onChanged: onChanged,
           ),
         ],
@@ -1048,8 +1055,8 @@ class _SettingTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: Color(0xFF111827),
+                    style: TextStyle(
+                      color: context.appTextColor,
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
                     ),
@@ -1057,8 +1064,8 @@ class _SettingTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF6B7280),
+                    style: TextStyle(
+                      color: context.appMutedTextColor,
                       fontSize: 12,
                       height: 1.35,
                       fontWeight: FontWeight.w600,
@@ -1067,7 +1074,7 @@ class _SettingTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
+            Icon(Icons.chevron_right_rounded, color: context.appMutedTextColor),
           ],
         ),
       ),
@@ -1086,10 +1093,12 @@ class _SettingIcon extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDE9FE),
+        color: context.isDarkMode
+            ? const Color(0xFF312E81)
+            : const Color(0xFFE0E7FF),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Icon(icon, color: const Color(0xFF7C3AED)),
+      child: Icon(icon, color: const Color(0xFF4F46E5)),
     );
   }
 }
@@ -1110,8 +1119,8 @@ class _ProfileBottomNavBar extends StatelessWidget {
     return NavigationBar(
       selectedIndex: 4,
       height: 72,
-      backgroundColor: Colors.white,
-      indicatorColor: const Color(0xFFEDE9FE),
+      backgroundColor: Theme.of(context).navigationBarTheme.backgroundColor,
+      indicatorColor: Theme.of(context).navigationBarTheme.indicatorColor,
       onDestinationSelected: (index) {
         if (index == 0) {
           AppNavigation.goHome(context);

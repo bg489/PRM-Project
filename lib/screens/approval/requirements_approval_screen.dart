@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/mock_approval_requests.dart';
 import '../../data/mock_tasks.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
+import '../../services/app_realtime_service.dart';
 import '../admin/admin_widgets.dart';
 
 class RequirementsApprovalScreen extends StatefulWidget {
@@ -26,6 +29,7 @@ class _RequirementsApprovalScreenState
   List<MockApprovalRequest> approvalRequests = const [];
   bool isLoading = true;
   String? errorMessage;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   int get waitingCount {
     return approvalRequests.where((item) => item.status == 'WAITING').length;
@@ -43,6 +47,19 @@ class _RequirementsApprovalScreenState
   void initState() {
     super.initState();
     loadRequests();
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'notification.created' &&
+          event.data['type'] == 'APPROVAL_SUBMITTED' &&
+          event.data['projectId'] == widget.project.id) {
+        unawaited(loadRequests());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    realtimeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> loadRequests() async {
@@ -189,7 +206,7 @@ class _RequirementsApprovalScreenState
                           label: 'Tổng',
                           value: '${approvalRequests.length}',
                           icon: Icons.fact_check_outlined,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                       ],
                     ),

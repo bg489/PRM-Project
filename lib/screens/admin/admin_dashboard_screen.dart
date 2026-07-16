@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/mock_tasks.dart';
@@ -5,6 +7,7 @@ import '../../data/mock_users.dart';
 import '../../data/mock_workspaces.dart';
 import '../../services/app_data_service.dart';
 import '../../utils/app_notification_service.dart';
+import '../../services/app_realtime_service.dart';
 import '../auth/login_screen.dart';
 import 'admin_activity_log_screen.dart';
 import 'admin_approval_project_selection_screen.dart';
@@ -27,12 +30,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   late AdminSummary summary;
   bool isLoading = true;
   String? errorMessage;
+  StreamSubscription<RealtimeEvent>? realtimeSubscription;
 
   @override
   void initState() {
     super.initState();
     summary = _fallbackSummary();
     loadSummary();
+    unawaited(appRealtimeService.connect(widget.admin.id));
+    realtimeSubscription = appRealtimeService.events.listen((event) {
+      if (event.type == 'notification.created') {
+        unawaited(
+          AppNotificationService.syncForUser(
+            widget.admin,
+            scheduleDeadlines: false,
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    realtimeSubscription?.cancel();
+    unawaited(appRealtimeService.disconnect());
+    super.dispose();
   }
 
   Future<void> loadSummary() async {
@@ -103,7 +125,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   child: Column(
                     children: [
                       if (isLoading)
-                        const LinearProgressIndicator(color: Color(0xFF7C3AED)),
+                        const LinearProgressIndicator(color: Color(0xFF4F46E5)),
                       if (errorMessage != null) ...[
                         AdminErrorBanner(
                           message: errorMessage!,
@@ -123,7 +145,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             label: 'Workspace',
                             value: '${summary.totalWorkspaces}',
                             icon: Icons.workspaces_rounded,
-                            color: const Color(0xFF7C3AED),
+                            color: const Color(0xFF4F46E5),
                           ),
                           AdminStat(
                             label: 'Dự án',
@@ -193,7 +215,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               icon: Icons.workspaces_outline,
                               title: 'Quản lý Workspace',
                               subtitle: 'Xem, tạo, sửa và xóa workspace',
-                              color: const Color(0xFF7C3AED),
+                              color: const Color(0xFF4F46E5),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -305,7 +327,7 @@ class _AdminHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF111827), Color(0xFF7C3AED)],
+          colors: [Color(0xFF111827), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(28),

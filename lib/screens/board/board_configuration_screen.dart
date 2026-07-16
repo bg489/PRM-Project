@@ -270,7 +270,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
       icon: Icons.tune_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: addColumn,
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -323,7 +323,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                               label: 'Tổng cột',
                               value: '${columns.length}',
                               icon: Icons.view_column_rounded,
-                              color: const Color(0xFF7C3AED),
+                              color: const Color(0xFF4F46E5),
                             ),
                             AdminStat(
                               label: 'WIP bật',
@@ -427,7 +427,7 @@ class _BoardConfigurationScreenState extends State<BoardConfigurationScreen> {
                     : const Icon(Icons.save_rounded),
                 label: Text(isSaving ? 'Đang lưu...' : 'Lưu cấu hình'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF7C3AED),
+                  backgroundColor: const Color(0xFF4F46E5),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -643,7 +643,7 @@ class _ColumnSettingCard extends StatelessWidget {
                     ),
                     Switch(
                       value: column.wipEnabled,
-                      activeThumbColor: const Color(0xFF7C3AED),
+                      activeThumbColor: const Color(0xFF4F46E5),
                       onChanged: onToggleWip,
                     ),
                   ],
@@ -704,7 +704,7 @@ class _ColumnSettingCard extends StatelessWidget {
       const Color(0xFF2563EB),
       const Color(0xFFF59E0B),
       const Color(0xFF22C55E),
-      const Color(0xFF9333EA),
+      const Color(0xFF4F46E5),
     ];
     return colors[index % colors.length];
   }

@@ -90,7 +90,7 @@ class _PricingPlanScreenState extends State<PricingPlanScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: const Text('Gói Workspace'),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
       ),
       body: RefreshIndicator(
@@ -136,7 +136,7 @@ class _HeroCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.circular(26),
       ),
@@ -183,7 +183,7 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = plan.isRecommended
-        ? const Color(0xFF7C3AED)
+        ? const Color(0xFF4F46E5)
         : const Color(0xFF2563EB);
 
     return Container(
@@ -285,12 +285,12 @@ class _PlanCard extends StatelessWidget {
                     ? const Color(0xFFE5E7EB)
                     : canUpgrade
                     ? accent
-                    : const Color(0xFFEDE9FE),
+                    : const Color(0xFFE0E7FF),
                 foregroundColor: isCurrent
                     ? const Color(0xFF6B7280)
                     : canUpgrade
                     ? Colors.white
-                    : const Color(0xFF6D28D9),
+                    : const Color(0xFF4338CA),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),

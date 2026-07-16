@@ -290,7 +290,7 @@ class _AdminWorkspaceManagementScreenState
                             isEditMode ? 'Lưu thay đổi' : 'Tạo workspace',
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
+                            backgroundColor: const Color(0xFF4F46E5),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -398,7 +398,7 @@ class _AdminWorkspaceManagementScreenState
                 children: [
                   CircleAvatar(
                     radius: 34,
-                    backgroundColor: const Color(0xFF7C3AED),
+                    backgroundColor: const Color(0xFF4F46E5),
                     child: Text(
                       workspace.iconText,
                       style: const TextStyle(
@@ -441,7 +441,7 @@ class _AdminWorkspaceManagementScreenState
                         label: 'Dự án',
                         value: '${workspaceProjects.length}',
                         icon: Icons.folder_open_outlined,
-                        color: const Color(0xFF7C3AED),
+                        color: const Color(0xFF4F46E5),
                       ),
                     ],
                   ),
@@ -469,7 +469,7 @@ class _AdminWorkspaceManagementScreenState
                             children: [
                               const Icon(
                                 Icons.folder_open_rounded,
-                                color: Color(0xFF7C3AED),
+                                color: Color(0xFF4F46E5),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -511,7 +511,7 @@ class _AdminWorkspaceManagementScreenState
       icon: Icons.workspaces_rounded,
       floatingActionButton: FloatingActionButton(
         onPressed: () => openWorkspaceForm(),
-        backgroundColor: const Color(0xFF7C3AED),
+        backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add_rounded, size: 30),
       ),
@@ -538,7 +538,7 @@ class _AdminWorkspaceManagementScreenState
                           label: 'Workspace',
                           value: '${workspaces.length}',
                           icon: Icons.workspaces_rounded,
-                          color: const Color(0xFF7C3AED),
+                          color: const Color(0xFF4F46E5),
                         ),
                         AdminStat(
                           label: 'Thành viên',
@@ -756,7 +756,7 @@ class _WorkspaceAdminCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: const Color(0xFF7C3AED),
+                backgroundColor: const Color(0xFF4F46E5),
                 child: Text(
                   workspace.iconText,
                   style: const TextStyle(

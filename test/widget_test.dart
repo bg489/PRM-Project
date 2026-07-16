@@ -3,8 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/data/mock_tasks.dart';
+import 'package:flutter_application_1/data/mock_users.dart';
+import 'package:flutter_application_1/data/mock_workspaces.dart';
 import 'package:flutter_application_1/screens/approval/requirements_approval_screen.dart';
 import 'package:flutter_application_1/screens/board/board_configuration_screen.dart';
+import 'package:flutter_application_1/screens/calendar/calendar_view_screen.dart';
 import 'package:flutter_application_1/screens/task/create_edit_task_screen.dart';
 import 'package:flutter_application_1/screens/task/task_detail_screen.dart';
 
@@ -186,6 +190,75 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('calendar opens current month and filters task by search', (
+    WidgetTester tester,
+  ) async {
+    final today = DateTime.now();
+    final dueDate =
+        '${today.day.toString().padLeft(2, '0')}/${today.month.toString().padLeft(2, '0')}/${today.year}';
+    final tasks = [
+      MockTask(
+        id: 'calendar_high',
+        projectId: mockProjects.first.id,
+        title: 'Thiết kế trang báo cáo',
+        description: 'Biểu đồ tiến độ',
+        assigneeName: mockUsers[2].fullName,
+        assigneeAvatar: mockUsers[2].avatarText,
+        priority: 'High',
+        status: kanbanColumns.first,
+        dueDate: dueDate.substring(0, 5),
+        dueDateFull: dueDate,
+        checklistDone: 0,
+        checklistTotal: 2,
+        commentCount: 0,
+      ),
+      MockTask(
+        id: 'calendar_low',
+        projectId: mockProjects.first.id,
+        title: 'Kiểm tra thông báo',
+        description: 'Kiểm tra trên Android',
+        assigneeName: mockUsers[3].fullName,
+        assigneeAvatar: mockUsers[3].avatarText,
+        priority: 'Low',
+        status: kanbanColumns[1],
+        dueDate: dueDate.substring(0, 5),
+        dueDateFull: dueDate,
+        checklistDone: 1,
+        checklistTotal: 1,
+        commentCount: 1,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CalendarViewScreen(
+          user: mockUsers[2],
+          project: mockProjects.first,
+          tasks: tasks,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tháng ${today.month}, ${today.year}'), findsOneWidget);
+    expect(find.text('2/2 task'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'bao cao');
+    await tester.pump();
+
+    expect(find.text('1/2 task'), findsOneWidget);
+    expect(find.text('Thiết kế trang báo cáo'), findsOneWidget);
+    expect(find.text('Kiểm tra thông báo'), findsNothing);
+
+    final taskCard = find.text('Thiết kế trang báo cáo');
+    await tester.ensureVisible(taskCard);
+    await tester.tap(taskCard);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TaskDetailScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -274,7 +274,7 @@ class _AnalyticsHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+          colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(32),
@@ -496,7 +496,7 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF7C3AED)),
+              Icon(icon, color: const Color(0xFF4F46E5)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -651,7 +651,7 @@ class _WeeklyBarChart extends StatelessWidget {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                        colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                       ),
@@ -729,7 +729,7 @@ class _MemberPerformanceCard extends StatelessWidget {
                     minHeight: 7,
                     backgroundColor: const Color(0xFFE5E7EB),
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF7C3AED),
+                      Color(0xFF4F46E5),
                     ),
                   ),
                 ),
@@ -749,7 +749,7 @@ class _MemberPerformanceCard extends StatelessWidget {
           Text(
             '$percent%',
             style: const TextStyle(
-              color: Color(0xFF7C3AED),
+              color: Color(0xFF4F46E5),
               fontWeight: FontWeight.w900,
               fontSize: 16,
             ),
@@ -846,7 +846,7 @@ class _AnalyticsBottomNavBar extends StatelessWidget {
       selectedIndex: 3,
       height: 72,
       backgroundColor: Colors.white,
-      indicatorColor: const Color(0xFFEDE9FE),
+      indicatorColor: const Color(0xFFE0E7FF),
       onDestinationSelected: (index) {
         if (index == 0) {
           AppNavigation.goHome(context);
