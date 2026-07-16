@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -24,6 +25,7 @@ class ApiClient {
   );
 
   static const String _tokenKey = 'pm_api_token';
+  static const Duration _requestTimeout = Duration(seconds: 90);
 
   String baseUrl = defaultBaseUrl;
   String? _token;
@@ -100,14 +102,23 @@ class ApiClient {
     };
 
     final encodedBody = body == null ? null : jsonEncode(body);
-    final response = switch (method) {
-      'GET' => await http.get(uri, headers: headers),
-      'POST' => await http.post(uri, headers: headers, body: encodedBody),
-      'PUT' => await http.put(uri, headers: headers, body: encodedBody),
-      'PATCH' => await http.patch(uri, headers: headers, body: encodedBody),
-      'DELETE' => await http.delete(uri, headers: headers),
+    final request = switch (method) {
+      'GET' => http.get(uri, headers: headers),
+      'POST' => http.post(uri, headers: headers, body: encodedBody),
+      'PUT' => http.put(uri, headers: headers, body: encodedBody),
+      'PATCH' => http.patch(uri, headers: headers, body: encodedBody),
+      'DELETE' => http.delete(uri, headers: headers),
       _ => throw UnsupportedError('Unsupported method $method'),
     };
+    late final http.Response response;
+    try {
+      response = await request.timeout(_requestTimeout);
+    } on TimeoutException {
+      throw const ApiException(
+        408,
+        'Máy chủ phản hồi quá lâu. Vui lòng thử lại sau ít phút.',
+      );
+    }
 
     final text = utf8.decode(response.bodyBytes);
     final decoded = text.isEmpty ? null : jsonDecode(text);
