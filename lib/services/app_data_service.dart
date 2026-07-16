@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/mock_activity_logs.dart';
 import '../data/mock_approval_requests.dart';
 import '../data/billing_models.dart';
@@ -6,6 +10,7 @@ import '../data/mock_notifications.dart';
 import '../data/mock_tasks.dart';
 import '../data/mock_users.dart';
 import '../data/mock_workspaces.dart';
+import '../data/workspace_member.dart';
 import 'api_client.dart';
 
 class AdminSummary {
@@ -211,9 +216,12 @@ class RegistrationChallenge {
 class AppDataService {
   AppDataService._();
 
+  static const String _cachedUserKey = 'pm_cached_user';
+
   static Future<MockUser> login({
     required String email,
     required String password,
+    bool rememberMe = true,
   }) async {
     final json =
         await apiClient.post(
@@ -221,8 +229,10 @@ class AppDataService {
               body: {'email': email, 'password': password},
             )
             as Map<String, dynamic>;
-    await apiClient.setToken(json['token'].toString());
-    return MockUser.fromJson(json['user'] as Map<String, dynamic>);
+    final user = MockUser.fromJson(json['user'] as Map<String, dynamic>);
+    await apiClient.setToken(json['token'].toString(), persist: rememberMe);
+    await _saveCachedUser(user, persist: rememberMe);
+    return user;
   }
 
   static Future<RegistrationChallenge> requestRegistration({
@@ -273,12 +283,16 @@ class AppDataService {
             )
             as Map<String, dynamic>;
 
+    final user = MockUser.fromJson(json['user'] as Map<String, dynamic>);
     await apiClient.setToken(json['token'].toString());
-    return MockUser.fromJson(json['user'] as Map<String, dynamic>);
+    await _saveCachedUser(user);
+    return user;
   }
 
   static Future<void> logout() async {
     await apiClient.clearToken();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_cachedUserKey);
   }
 
   static Future<String?> currentToken() {
@@ -287,9 +301,56 @@ class AppDataService {
 
   static Future<MockUser?> fetchCurrentUser() async {
     try {
-      final json = await apiClient.get('/auth/me') as Map<String, dynamic>;
-      return MockUser.fromJson(json['user'] as Map<String, dynamic>);
+      return await _fetchCurrentUserRequired();
     } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<MockUser?> restoreSession() async {
+    final token = await apiClient.getToken();
+    if (token == null || token.isEmpty) return null;
+
+    try {
+      final user = await _fetchCurrentUserRequired();
+      await _saveCachedUser(user);
+      return user;
+    } on ApiException catch (error) {
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        await logout();
+        return null;
+      }
+      return _loadCachedUser();
+    } catch (_) {
+      return _loadCachedUser();
+    }
+  }
+
+  static Future<MockUser> _fetchCurrentUserRequired() async {
+    final json = await apiClient.get('/auth/me') as Map<String, dynamic>;
+    return MockUser.fromJson(json['user'] as Map<String, dynamic>);
+  }
+
+  static Future<void> _saveCachedUser(
+    MockUser user, {
+    bool persist = true,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (persist) {
+      await prefs.setString(_cachedUserKey, jsonEncode(user.toJson()));
+    } else {
+      await prefs.remove(_cachedUserKey);
+    }
+  }
+
+  static Future<MockUser?> _loadCachedUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cachedUserKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return MockUser.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      await prefs.remove(_cachedUserKey);
       return null;
     }
   }
@@ -313,10 +374,9 @@ class AppDataService {
     final json = await apiClient.patch(
       '/users/$userId/security',
       body: {
-        if (twoStepEnabled != null) 'twoStepEnabled': twoStepEnabled,
-        if (biometricEnabled != null) 'biometricEnabled': biometricEnabled,
-        if (notificationEnabled != null)
-          'notificationEnabled': notificationEnabled,
+        'twoStepEnabled': ?twoStepEnabled,
+        'biometricEnabled': ?biometricEnabled,
+        'notificationEnabled': ?notificationEnabled,
       },
     );
     return MockUser.fromJson(json as Map<String, dynamic>);
@@ -336,6 +396,13 @@ class AppDataService {
   static Future<List<MockWorkspace>> fetchWorkspaces() async {
     final json = await apiClient.get('/workspaces');
     return _list(json).map((item) => MockWorkspace.fromJson(item)).toList();
+  }
+
+  static Future<List<WorkspaceMember>> fetchWorkspaceMembers(
+    String workspaceId,
+  ) async {
+    final json = await apiClient.get('/workspaces/$workspaceId/members');
+    return _list(json).map((item) => WorkspaceMember.fromJson(item)).toList();
   }
 
   static Future<MockWorkspace> createWorkspace({
@@ -376,10 +443,14 @@ class AppDataService {
     return _list(json).map((item) => MockProject.fromJson(item)).toList();
   }
 
+  static Future<MockProject> fetchProject(String projectId) async {
+    final json = await apiClient.get('/projects/$projectId');
+    return MockProject.fromJson(json as Map<String, dynamic>);
+  }
+
   static Future<MockProject> createProject({
     required String workspaceId,
     required String name,
-    required String code,
     required String description,
     required String deadline,
     List<String> memberIds = const [],
@@ -389,7 +460,6 @@ class AppDataService {
       body: {
         'workspaceId': workspaceId,
         'name': name,
-        'code': code,
         'description': description,
         'deadline': deadline,
         'memberIds': memberIds,
@@ -482,8 +552,8 @@ class AppDataService {
     required String projectId,
     required String title,
     required String description,
-    required String assigneeId,
-    required String assigneeName,
+    String? assigneeId,
+    String? assigneeName,
     required String priority,
     required String dueDate,
     required List<String> checklistItems,
@@ -517,8 +587,15 @@ class AppDataService {
     return MockTask.fromJson(json as Map<String, dynamic>);
   }
 
-  static Future<MockTask> updateTask(MockTask task) async {
-    final json = await apiClient.put('/tasks/${task.id}', body: task.toJson());
+  static Future<MockTask> updateTask(
+    MockTask task, {
+    List<Map<String, dynamic>>? checklistItems,
+    List<Map<String, dynamic>>? requirements,
+  }) async {
+    final body = <String, dynamic>{...task.toJson()};
+    if (checklistItems != null) body['checklistItems'] = checklistItems;
+    if (requirements != null) body['requirements'] = requirements;
+    final json = await apiClient.put('/tasks/${task.id}', body: body);
     return MockTask.fromJson(json as Map<String, dynamic>);
   }
 
@@ -559,10 +636,7 @@ class AppDataService {
   }) async {
     await apiClient.patch(
       '/requirements/$requirementId/review',
-      body: {
-        'status': status,
-        if (rejectReason != null) 'rejectReason': rejectReason,
-      },
+      body: {'status': status, 'rejectReason': ?rejectReason},
     );
   }
 
@@ -587,10 +661,7 @@ class AppDataService {
   }) async {
     final json = await apiClient.patch(
       '/approval-requests/$id/review',
-      body: {
-        'status': status,
-        if (rejectReason != null) 'rejectReason': rejectReason,
-      },
+      body: {'status': status, 'rejectReason': ?rejectReason},
     );
     return MockApprovalRequest.fromJson(json as Map<String, dynamic>);
   }

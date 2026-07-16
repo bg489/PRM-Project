@@ -255,13 +255,19 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
     }
   }
 
-  void openTaskDetail(MockTask task) {
-    Navigator.push(
+  Future<void> openTaskDetail(MockTask task) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TaskDetailScreen(task: task, currentUser: widget.user),
+        builder: (_) => TaskDetailScreen(
+          task: task,
+          currentUser: widget.user,
+          workspaceId: widget.project.workspaceId,
+        ),
       ),
     );
+    if (!mounted) return;
+    await loadTasks();
   }
 
   Future<void> openCreateTaskScreen() async {
@@ -270,6 +276,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
       MaterialPageRoute(
         builder: (_) => CreateEditTaskScreen(
           projectId: widget.project.id,
+          workspaceId: widget.project.workspaceId,
           currentUser: widget.user,
         ),
       ),
@@ -511,7 +518,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       itemCount: visibleColumns.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 16),
+                      separatorBuilder: (_, _) => const SizedBox(width: 16),
                       itemBuilder: (context, index) {
                         final columnName = visibleColumns[index];
                         final columnTasks = visibleTasks
@@ -564,7 +571,7 @@ class _ProjectBoardScreenState extends State<ProjectBoardScreen> {
                                         ? _EmptyColumn(columnName: columnName)
                                         : ListView.separated(
                                             itemCount: columnTasks.length,
-                                            separatorBuilder: (_, __) =>
+                                            separatorBuilder: (_, _) =>
                                                 const SizedBox(height: 12),
                                             itemBuilder: (context, taskIndex) {
                                               final task =

@@ -56,25 +56,13 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
         await AppNotificationService.scheduleTaskDeadlineReminder(task);
       }
     } catch (_) {
-      final assignedTasks = mockTasks.where((task) {
-        return task.assigneeName == widget.user.fullName ||
-            task.assigneeAvatar == widget.user.avatarText;
-      }).toList();
       if (!mounted) return;
       setState(() {
-        workspaces = List.from(mockWorkspaces);
-        projects = List.from(mockProjects);
-        myTasks = assignedTasks.isNotEmpty
-            ? assignedTasks
-            : mockTasks
-                  .where((task) => task.status != 'Đã xong')
-                  .take(5)
-                  .toList();
+        workspaces = const [];
+        projects = const [];
+        myTasks = const [];
         isLoading = false;
       });
-      for (final task in myTasks) {
-        await AppNotificationService.scheduleTaskDeadlineReminder(task);
-      }
     }
   }
 
@@ -199,13 +187,25 @@ class _MyTasksScreenState extends State<MyTasksScreen> {
     super.dispose();
   }
 
-  void openTaskDetail(MockTask task) {
-    Navigator.push(
+  Future<void> openTaskDetail(MockTask task) async {
+    final projectIndex = projects.indexWhere(
+      (project) => project.id == task.projectId,
+    );
+    final workspaceId = projectIndex == -1
+        ? null
+        : projects[projectIndex].workspaceId;
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TaskDetailScreen(task: task, currentUser: widget.user),
+        builder: (_) => TaskDetailScreen(
+          task: task,
+          currentUser: widget.user,
+          workspaceId: workspaceId,
+        ),
       ),
     );
+    if (!mounted) return;
+    await loadMyTasks();
   }
 
   void showMessage(String message) {

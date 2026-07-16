@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/admin/admin_dashboard_screen.dart';
+import 'screens/dashboard/workspace_dashboard_screen.dart';
+import 'services/app_data_service.dart';
+import 'data/mock_users.dart';
 import 'utils/app_notification_service.dart';
 import 'utils/app_navigation.dart';
 import 'utils/app_theme_controller.dart';
@@ -27,14 +31,6 @@ class ProductivityManagerApp extends StatefulWidget {
 }
 
 class _ProductivityManagerAppState extends State<ProductivityManagerApp> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppNotificationService.handlePendingLaunchPayload();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -72,8 +68,46 @@ class _ProductivityManagerAppState extends State<ProductivityManagerApp> {
               brightness: Brightness.dark,
             ),
           ),
-          home: const LoginScreen(),
+          home: const _SessionGate(),
         );
+      },
+    );
+  }
+}
+
+class _SessionGate extends StatefulWidget {
+  const _SessionGate();
+
+  @override
+  State<_SessionGate> createState() => _SessionGateState();
+}
+
+class _SessionGateState extends State<_SessionGate> {
+  late final Future<MockUser?> restoredUser = AppDataService.restoreSession();
+  bool handledPendingNotification = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<MockUser?>(
+      future: restoredUser,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            backgroundColor: Color(0xFFF5F7FB),
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final user = snapshot.data;
+        if (user == null) return const LoginScreen();
+        if (!handledPendingNotification) {
+          handledPendingNotification = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            AppNotificationService.handlePendingLaunchPayload();
+          });
+        }
+        if (user.role == 'Admin') return AdminDashboardScreen(admin: user);
+        return WorkspaceDashboardScreen(user: user);
       },
     );
   }

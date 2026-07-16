@@ -273,6 +273,12 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           color: const Color(0xFFEF4444),
           icon: Icons.cancel_rounded,
         );
+      case 'PROJECT_MEMBER_REMOVED':
+        return _NotificationConfig(
+          label: 'Thành viên dự án',
+          color: const Color(0xFFDC2626),
+          icon: Icons.person_remove_rounded,
+        );
       default:
         return _NotificationConfig(
           label: 'Hệ thống',
@@ -299,6 +305,7 @@ class _FilterChips extends StatelessWidget {
       _FilterOption('DEADLINE_REMINDER', 'Deadline'),
       _FilterOption('APPROVAL_APPROVED', 'Đã duyệt'),
       _FilterOption('APPROVAL_REJECTED', 'Từ chối'),
+      _FilterOption('PROJECT_MEMBER_REMOVED', 'Dự án'),
       _FilterOption('SYSTEM', 'Hệ thống'),
     ];
 

@@ -21,14 +21,14 @@ const appPublicUrl = String(
 ).replace(/\/$/, '');
 const defaultVnpayPaymentUrl = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
 const defaultVnpayReturnUrl = `${appPublicUrl}/api/payments/vnpay/return`;
-const permissionDeniedMessage = 'Báº¡n khÃ´ng cÃ³ quyá»n thá»±c hiá»‡n thao tÃ¡c nÃ y.';
+const permissionDeniedMessage = 'Bạn không có quyền thực hiện thao tác này.';
 const planLockedMessage =
-  'TÃ­nh nÄƒng nÃ y khÃ´ng cÃ³ trong gÃ³i hiá»‡n táº¡i. Vui lÃ²ng nÃ¢ng cáº¥p gÃ³i Workspace.';
+  'Workspace đã chạm giới hạn của gói hiện tại. Bạn có thể xóa bớt dữ liệu hoặc nâng cấp gói để tiếp tục.';
 const defaultSubscriptionPlans = [
   {
     id: 'plan_free',
     name: 'Free',
-    description: 'DÃ nh cho workspace nhá» má»›i báº¯t Ä‘áº§u.',
+    description: 'Dành cho workspace nhỏ mới bắt đầu.',
     price: 0,
     billingCycle: 'MONTHLY',
     maxProjects: 2,
@@ -42,7 +42,7 @@ const defaultSubscriptionPlans = [
   {
     id: 'plan_pro',
     name: 'Pro',
-    description: 'Má»Ÿ khÃ³a analytics vÃ  attachment cho team nhá».',
+    description: 'Mở khóa analytics và attachment cho team nhỏ.',
     price: 99000,
     billingCycle: 'MONTHLY',
     maxProjects: 10,
@@ -56,7 +56,7 @@ const defaultSubscriptionPlans = [
   {
     id: 'plan_team',
     name: 'Team',
-    description: 'KhuyÃªn dÃ¹ng cho nhÃ³m cáº§n WIP limit vÃ  duyá»‡t requirement.',
+    description: 'Khuyên dùng cho nhóm cần WIP limit và duyệt requirement.',
     price: 199000,
     billingCycle: 'MONTHLY',
     maxProjects: 30,
@@ -70,7 +70,7 @@ const defaultSubscriptionPlans = [
   {
     id: 'plan_business',
     name: 'Business',
-    description: 'GÃ³i cao cáº¥p cho nhiá»u workspace vÃ  quy mÃ´ lá»›n.',
+    description: 'Gói cao cấp cho nhiều workspace và quy mô lớn.',
     price: 399000,
     billingCycle: 'MONTHLY',
     maxProjects: 100,
@@ -149,10 +149,10 @@ app.get('/api/auth/register/verify-link', asyncHandler(async (req, res) => {
     .type('html')
     .send(`<!doctype html>
 <html lang="vi">
-  <head><meta charset="utf-8"><title>XÃ¡c thá»±c thÃ nh cÃ´ng</title></head>
+  <head><meta charset="utf-8"><title>Xác thực thành công</title></head>
   <body style="font-family:Arial,sans-serif;padding:40px;background:#f5f7fb;color:#111827">
-    <h1>Email Ä‘Ã£ Ä‘Æ°á»£c xÃ¡c thá»±c</h1>
-    <p>TÃ i khoáº£n Productivity Manager Ä‘Ã£ Ä‘Æ°á»£c táº¡o. Báº¡n cÃ³ thá»ƒ quay láº¡i á»©ng dá»¥ng vÃ  Ä‘Äƒng nháº­p.</p>
+    <h1>Email đã được xác thực</h1>
+    <p>Tài khoản Productivity Manager đã được tạo. Bạn có thể quay lại ứng dụng và đăng nhập.</p>
   </body>
 </html>`);
 }));
@@ -184,8 +184,8 @@ app.post('/api/auth/login', asyncHandler(async (req, res) => {
     workspaceId: null,
     userId: user.id,
     actionType: 'LOGIN',
-    title: 'ÄÄƒng nháº­p há»‡ thá»‘ng',
-    description: `${user.fullName} Ä‘Äƒng nháº­p vÃ o Productivity Manager.`,
+    title: 'Đăng nhập hệ thống',
+    description: `${user.fullName} đăng nhập vào Productivity Manager.`,
   });
 
   res.json({ token, user });
@@ -203,11 +203,11 @@ app.get('/api/payments/vnpay/return', asyncHandler(async (req, res) => {
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>${isSuccess ? 'Thanh toÃ¡n thÃ nh cÃ´ng' : 'Thanh toÃ¡n chÆ°a thÃ nh cÃ´ng'}</title>
+    <title>${isSuccess ? 'Thanh toán thành công' : 'Thanh toán chưa thành công'}</title>
   </head>
   <body style="font-family:Arial,sans-serif;padding:32px;background:#f5f7fb;color:#111827">
     <div style="max-width:520px;margin:0 auto;background:white;border-radius:24px;padding:28px;box-shadow:0 14px 36px rgba(17,24,39,.10)">
-      <div style="font-size:48px">${isSuccess ? 'Hoàn Thành' : 'âš ï¸'}</div>
+      <div style="font-size:48px">${isSuccess ? '✅' : '⚠️'}</div>
       <h1 style="margin:16px 0 8px">${isSuccess ? 'Thanh toán VNPAY thành công' : 'Thanh toán VNPAY chưa thành công'}</h1>
       <p style="line-height:1.6;color:#4b5563">${result.message}</p>
       <p style="line-height:1.6;color:#4b5563">Bạn có thể quay lại app và kiểm tra kết quả thanh toán.</p>
@@ -261,8 +261,8 @@ app.put('/api/users/:id', asyncHandler(async (req, res) => {
     workspaceId: null,
     userId: req.user.id,
     actionType: 'USER_ROLE_CHANGED',
-    title: 'Cáº­p nháº­t ngÆ°á»i dÃ¹ng',
-    description: `Cáº­p nháº­t tÃ i khoáº£n ${current.email}.`,
+    title: 'Cập nhật người dùng',
+    description: `Cập nhật tài khoản ${current.email}.`,
   });
 
   res.json(await getUserById(req.params.id));
@@ -575,6 +575,28 @@ app.get('/api/workspaces', asyncHandler(async (req, res) => {
   res.json(rows.map(mapWorkspace));
 }));
 
+app.get('/api/workspaces/:id/members', asyncHandler(async (req, res) => {
+  await assertCanViewWorkspace(req.user, req.params.id);
+  const rows = await query(
+    `SELECT
+       u.id,
+       u.email,
+       u.full_name,
+       u.role,
+       u.avatar_text,
+       u.is_active,
+       wm.member_role,
+       CASE WHEN w.owner_id = u.id THEN TRUE ELSE FALSE END AS is_owner
+     FROM workspace_members wm
+     JOIN users u ON u.id = wm.user_id
+     JOIN workspaces w ON w.id = wm.workspace_id
+     WHERE wm.workspace_id = ?
+     ORDER BY is_owner DESC, u.full_name ASC, u.email ASC`,
+    [req.params.id],
+  );
+  res.json(rows.map(mapWorkspaceMember));
+}));
+
 app.post('/api/workspaces', asyncHandler(async (req, res) => {
   const { name, description, iconText, memberIds = [] } = req.body;
   if (!name) throw httpError(400, 'Workspace name is required.');
@@ -616,8 +638,8 @@ app.post('/api/workspaces', asyncHandler(async (req, res) => {
     workspaceId,
     userId: req.user.id,
     actionType: 'WORKSPACE_CREATED',
-    title: `Táº¡o workspace ${name.trim()}`,
-    description: `Workspace ${name.trim()} Ä‘Æ°á»£c táº¡o trong há»‡ thá»‘ng.`,
+    title: `Tạo workspace ${name.trim()}`,
+    description: `Workspace ${name.trim()} được tạo trong hệ thống.`,
   });
 
   res.status(201).json(await getWorkspaceById(workspaceId));
@@ -665,19 +687,21 @@ app.get('/api/projects/:id', asyncHandler(async (req, res) => {
 }));
 
 app.post('/api/projects', asyncHandler(async (req, res) => {
-  const { workspaceId, name, description, code, deadline, memberIds = [] } = req.body;
-  if (!workspaceId || !name || !code) {
-    throw httpError(400, 'workspaceId, name and code are required.');
+  const { workspaceId, name, description, deadline, memberIds = [] } = req.body;
+  if (!workspaceId || !name) {
+    throw httpError(400, 'Vui lòng chọn workspace và nhập tên dự án.');
   }
   const subscription = await getWorkspaceSubscription(workspaceId);
   await assertWorkspaceProjectLimit(workspaceId, subscription.plan);
 
   const projectId = makeId('p');
-  await execute(
-    `INSERT INTO projects (id, workspace_id, name, description, code, deadline, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
-    [projectId, workspaceId, name.trim(), description || '', code.trim().toUpperCase(), toSqlDate(deadline)],
-  );
+  const projectCode = await insertProjectWithUniqueCode({
+    projectId,
+    workspaceId,
+    name: name.trim(),
+    description: description || '',
+    deadline,
+  });
 
   const projectUsers = Array.isArray(memberIds) && memberIds.length > 0
     ? await getUsersByIds([req.user.id, ...memberIds])
@@ -699,16 +723,17 @@ app.post('/api/projects', asyncHandler(async (req, res) => {
     workspaceId,
     userId: req.user.id,
     actionType: 'PROJECT_CREATED',
-    title: `Táº¡o dá»± Ã¡n ${name.trim()}`,
-    description: `Dá»± Ã¡n ${name.trim()} Ä‘Æ°á»£c táº¡o trong workspace.`,
+    title: `Tạo dự án ${name.trim()}`,
+    description: `Dự án ${name.trim()} được tạo trong workspace.`,
   });
 
-  res.status(201).json(await getProjectById(projectId));
+  const createdProject = await getProjectById(projectId);
+  res.status(201).json({ ...createdProject, code: projectCode });
 }));
 
 app.put('/api/projects/:id', asyncHandler(async (req, res) => {
   const current = await getProjectById(req.params.id);
-  const { workspaceId, name, description, code, deadline, status } = req.body;
+  const { workspaceId, name, description, deadline, status } = req.body;
 
   await execute(
     `UPDATE projects
@@ -718,7 +743,7 @@ app.put('/api/projects/:id', asyncHandler(async (req, res) => {
       workspaceId ?? current.workspaceId,
       name ?? current.name,
       description ?? current.description,
-      code ?? current.code,
+      current.code,
       toSqlDate(deadline ?? current.deadline),
       status ?? current.status,
       req.params.id,
@@ -847,7 +872,7 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
     assigneeName,
     priority = 'Medium',
     dueDate,
-    status = 'Cáº§n lÃ m',
+    status = 'Cần làm',
     checklistItems = [],
     requirements = [],
   } = req.body;
@@ -858,9 +883,10 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
   const project = await getProjectById(projectId);
   await assertWorkspaceTaskLimit(project.workspaceId);
 
-  const assignee = assigneeId
-    ? await getUserById(assigneeId)
-    : await findUserByNameOrAvatar(assigneeName);
+  const assignee = assigneeId ? await getUserById(assigneeId) : null;
+  if (assignee) {
+    await assertWorkspaceMember(project.workspaceId, assignee.id);
+  }
   const listId = await getListIdByName(projectId, status);
   const taskId = makeId('t');
 
@@ -871,18 +897,15 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
   );
 
   if (assignee) {
-    await assertWorkspaceMemberLimit(project.workspaceId, [assignee.id]);
     await execute(
       'INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)',
       [projectId, assignee.id],
     );
 
-    await ensureWorkspaceMembers(project.workspaceId, [assignee]);
-
     await createNotification({
       targetUserId: assignee.id,
-      title: 'Báº¡n Ä‘Æ°á»£c giao task má»›i',
-      message: `Task â€œ${title.trim()}â€ Ä‘Ã£ Ä‘Æ°á»£c giao cho báº¡n.`,
+      title: 'Bạn được giao task mới',
+      message: `Task “${title.trim()}” đã được giao cho bạn.`,
       type: 'TASK_ASSIGNED',
       taskId,
       projectId,
@@ -910,8 +933,8 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
     workspaceId: project.workspaceId,
     userId: req.user.id,
     actionType: 'TASK_CREATED',
-    title: `Táº¡o task ${title.trim()}`,
-    description: `Task â€œ${title.trim()}â€ Ä‘Æ°á»£c táº¡o trong dá»± Ã¡n ${project.name}.`,
+    title: `Tạo task ${title.trim()}`,
+    description: `Task “${title.trim()}” được tạo trong dự án ${project.name}.`,
   });
 
   res.status(201).json(await getTaskById(taskId));
@@ -919,7 +942,41 @@ app.post('/api/tasks', asyncHandler(async (req, res) => {
 
 app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
   const current = await getTaskById(req.params.id);
-  const { title, description, assigneeId, priority, dueDate } = req.body;
+  const {
+    title,
+    description,
+    assigneeId,
+    priority,
+    dueDate,
+    checklistItems,
+    requirements,
+  } = req.body;
+  const hasAssignee = Object.prototype.hasOwnProperty.call(req.body, 'assigneeId');
+  const nextAssigneeId = hasAssignee ? assigneeId : current.assigneeId;
+  const assigneeChanged = (nextAssigneeId || null) !== (current.assigneeId || null);
+  if (assigneeChanged && req.user.role !== 'Admin' && req.user.role !== 'Manager') {
+    throw httpError(403, 'Chỉ quản lý mới có thể thay đổi người thực hiện task.');
+  }
+  const normalizedChecklistItems = checklistItems === undefined
+    ? null
+    : normalizeTaskEditableItems(checklistItems, 'checklist');
+  const normalizedRequirements = requirements === undefined
+    ? null
+    : normalizeTaskEditableItems(requirements, 'yêu cầu kỹ thuật');
+  if (
+    (normalizedChecklistItems !== null || normalizedRequirements !== null) &&
+    req.user.role !== 'Admin' &&
+    req.user.role !== 'Manager'
+  ) {
+    throw httpError(
+      403,
+      'Chỉ quản lý mới có thể thêm, sửa hoặc xóa checklist và yêu cầu kỹ thuật.',
+    );
+  }
+  const project = await getProjectById(current.projectId);
+  if (nextAssigneeId) {
+    await assertWorkspaceMember(project.workspaceId, nextAssigneeId);
+  }
 
   await execute(
     `UPDATE tasks
@@ -928,14 +985,36 @@ app.put('/api/tasks/:id', asyncHandler(async (req, res) => {
     [
       title ?? current.title,
       description ?? current.description,
-      assigneeId ?? current.assigneeId,
+      nextAssigneeId || null,
       priority ?? current.priority,
       toSqlDate(dueDate ?? current.dueDate),
       req.params.id,
     ],
   );
 
-  await logTaskAction(req.params.id, req.user.id, 'TASK_UPDATED', 'Cáº­p nháº­t task', `Task â€œ${title ?? current.title}â€ Ä‘Ã£ Ä‘Æ°á»£c cáº­p nháº­t.`);
+  if (normalizedChecklistItems !== null) {
+    await syncTaskChecklistItems(req.params.id, normalizedChecklistItems);
+  }
+  if (normalizedRequirements !== null) {
+    await syncTaskRequirements(req.params.id, normalizedRequirements);
+  }
+
+  if (nextAssigneeId && nextAssigneeId !== current.assigneeId) {
+    await execute(
+      'INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)',
+      [current.projectId, nextAssigneeId],
+    );
+    await createNotification({
+      targetUserId: nextAssigneeId,
+      title: 'Bạn được giao task mới',
+      message: `Task “${title ?? current.title}” đã được giao cho bạn.`,
+      type: 'TASK_ASSIGNED',
+      taskId: req.params.id,
+      projectId: current.projectId,
+    });
+  }
+
+  await logTaskAction(req.params.id, req.user.id, 'TASK_UPDATED', 'Cập nhật task', `Task “${title ?? current.title}” đã được cập nhật.`);
   res.json(await getTaskById(req.params.id));
 }));
 
@@ -951,15 +1030,15 @@ app.patch('/api/tasks/:id/status', asyncHandler(async (req, res) => {
     req.params.id,
     req.user.id,
     'TASK_MOVED',
-    `Chuyá»ƒn task sang ${status}`,
-    `Task â€œ${current.title}â€ Ä‘Æ°á»£c chuyá»ƒn tá»« ${current.status} sang ${status}.`,
+    `Chuyển task sang ${status}`,
+    `Task “${current.title}” được chuyển từ ${current.status} sang ${status}.`,
   );
 
   res.json(await getTaskById(req.params.id));
 }));
 
 app.delete('/api/tasks/:id', asyncHandler(async (req, res) => {
-  await logTaskAction(req.params.id, req.user.id, 'TASK_UPDATED', 'XÃ³a task', 'Má»™t task Ä‘Ã£ bá»‹ xÃ³a khá»i há»‡ thá»‘ng.');
+  await logTaskAction(req.params.id, req.user.id, 'TASK_UPDATED', 'Xóa task', 'Một task đã bị xóa khỏi hệ thống.');
   await execute('DELETE FROM tasks WHERE id = ?', [req.params.id]);
   res.json({ ok: true });
 }));
@@ -997,15 +1076,15 @@ app.post('/api/tasks/:taskId/comments', asyncHandler(async (req, res) => {
   if (task.assigneeId && task.assigneeId !== req.user.id) {
     await createNotification({
       targetUserId: task.assigneeId,
-      title: 'CÃ³ bÃ¬nh luáº­n má»›i',
-      message: `${req.user.fullName} Ä‘Ã£ bÃ¬nh luáº­n trong task â€œ${task.title}â€.`,
+      title: 'Có bình luận mới',
+      message: `${req.user.fullName} đã bình luận trong task “${task.title}”.`,
       type: 'COMMENT_ADDED',
       taskId: task.id,
       projectId: task.projectId,
     });
   }
 
-  await logTaskAction(req.params.taskId, req.user.id, 'TASK_UPDATED', 'ThÃªm bÃ¬nh luáº­n', `CÃ³ bÃ¬nh luáº­n má»›i trong task â€œ${task.title}â€.`);
+  await logTaskAction(req.params.taskId, req.user.id, 'TASK_UPDATED', 'Thêm bình luận', `Có bình luận mới trong task “${task.title}”.`);
 
   const rows = await query(
     `SELECT c.*, u.full_name, u.avatar_text
@@ -1021,6 +1100,13 @@ app.post('/api/tasks/:taskId/comments', asyncHandler(async (req, res) => {
 app.post('/api/requirements/:id/submit', asyncHandler(async (req, res) => {
   const requirement = await getRequirementRow(req.params.id);
   const project = await getProjectById(requirement.project_id);
+  const task = await getTaskById(requirement.task_id);
+  if (req.user.role === 'Member' && task.assigneeId !== req.user.id) {
+    throw httpError(
+      403,
+      'Bạn chỉ có thể gửi duyệt yêu cầu của task được giao cho mình.',
+    );
+  }
   await assertWorkspaceFeature(project.workspaceId, 'allowRequirementApproval');
   await execute(
     `UPDATE task_requirements
@@ -1037,7 +1123,7 @@ app.post('/api/requirements/:id/submit', asyncHandler(async (req, res) => {
     [requestId, req.params.id, requirement.task_id, requirement.project_id, req.user.id],
   );
 
-  await logTaskAction(requirement.task_id, req.user.id, 'APPROVAL_SUBMITTED', 'Gá»­i yÃªu cáº§u duyá»‡t requirement', `Requirement â€œ${requirement.title}â€ Ä‘Æ°á»£c gá»­i duyá»‡t.`);
+  await logTaskAction(requirement.task_id, req.user.id, 'APPROVAL_SUBMITTED', 'Gửi yêu cầu duyệt requirement', `Requirement “${requirement.title}” được gửi duyệt.`);
 
   res.status(201).json(await getApprovalRequestById(requestId));
 }));
@@ -1080,26 +1166,36 @@ app.patch('/api/approval-requests/:id/review', asyncHandler(async (req, res) => 
 }));
 
 app.get('/api/notifications', asyncHandler(async (req, res) => {
-  const targetUserId = req.query.userId || req.user.id;
   const rows = await query(
     `SELECT *
      FROM notifications
      WHERE target_user_id = ?
      ORDER BY created_at DESC`,
-    [targetUserId],
+    [req.user.id],
   );
   res.json(rows.map(mapNotification));
 }));
 
 app.patch('/api/notifications/:id/read', asyncHandler(async (req, res) => {
-  await execute('UPDATE notifications SET is_read = TRUE WHERE id = ?', [req.params.id]);
-  const rows = await query('SELECT * FROM notifications WHERE id = ? LIMIT 1', [req.params.id]);
+  const result = await execute(
+    'UPDATE notifications SET is_read = TRUE WHERE id = ? AND target_user_id = ?',
+    [req.params.id, req.user.id],
+  );
+  if (result.affectedRows === 0) throw httpError(404, 'Notification not found.');
+  const rows = await query(
+    'SELECT * FROM notifications WHERE id = ? AND target_user_id = ? LIMIT 1',
+    [req.params.id, req.user.id],
+  );
   if (rows.length === 0) throw httpError(404, 'Notification not found.');
   res.json(mapNotification(rows[0]));
 }));
 
 app.delete('/api/notifications/:id', asyncHandler(async (req, res) => {
-  await execute('DELETE FROM notifications WHERE id = ?', [req.params.id]);
+  const result = await execute(
+    'DELETE FROM notifications WHERE id = ? AND target_user_id = ?',
+    [req.params.id, req.user.id],
+  );
+  if (result.affectedRows === 0) throw httpError(404, 'Notification not found.');
   res.json({ ok: true });
 }));
 
@@ -1141,7 +1237,7 @@ app.get('/api/admin/summary', asyncHandler(async (_req, res) => {
     `SELECT COUNT(*) AS count
      FROM tasks t
      JOIN task_lists l ON l.id = t.list_id
-     WHERE l.name = 'ÄÃ£ xong'`,
+     WHERE l.name = 'Đã xong'`,
   );
 
   res.json({
@@ -1159,14 +1255,14 @@ app.get('/api/analytics/project/:projectId', asyncHandler(async (req, res) => {
   await assertWorkspaceFeature(project.workspaceId, 'allowAnalytics');
   const tasks = (await query(taskSelectSql({ projectId: req.params.projectId }).sql, [req.params.projectId])).map(mapTask);
   const total = tasks.length;
-  const done = tasks.filter((task) => task.status === 'ÄÃ£ xong').length;
-  const overdue = tasks.filter((task) => task.status !== 'ÄÃ£ xong' && isOverdue(task.dueDate)).length;
+  const done = tasks.filter((task) => task.status === 'Đã xong').length;
+  const overdue = tasks.filter((task) => task.status !== 'Đã xong' && isOverdue(task.dueDate)).length;
 
   res.json({
     totalTasks: total,
     completedTasks: done,
-    inProgressTasks: tasks.filter((task) => task.status === 'Äang lÃ m' || task.status === 'Kiá»ƒm tra').length,
-    todoTasks: tasks.filter((task) => task.status === 'Cáº§n lÃ m').length,
+    inProgressTasks: tasks.filter((task) => task.status === 'Đang làm' || task.status === 'Kiểm tra').length,
+    todoTasks: tasks.filter((task) => task.status === 'Cần làm').length,
     overdueTasks: overdue,
     completionRate: total === 0 ? 0 : done / total,
     tasks,
@@ -1379,7 +1475,7 @@ function buildVnpayPaymentUrl(req, order) {
     vnp_CurrCode: 'VND',
     vnp_TxnRef: order.id,
     vnp_OrderInfo: sanitizeVnpayOrderInfo(
-      `Thanh toan goi ${order.planName} cho workspace ${order.workspaceName}`,
+      `Thanh toán gói ${order.planName} cho workspace ${order.workspaceName}`,
     ),
     vnp_OrderType: config.orderType,
     vnp_Locale: config.locale,
@@ -1500,8 +1596,8 @@ async function completePaymentOrder(order, transactionCode) {
     workspaceId: order.workspaceId,
     userId: order.userId,
     actionType: 'WORKSPACE_PLAN_UPGRADED',
-    title: `Nang cap workspace len goi ${plan.name}`,
-    description: `Thanh toan VNPay ${invoiceCode || transactionCode} da kich hoat goi ${plan.name}.`,
+    title: `Nâng cấp workspace lên gói ${plan.name}`,
+    description: `Thanh toán VNPay ${invoiceCode || transactionCode} đã kích hoạt gói ${plan.name}.`,
   });
 
   return getPaymentOrderById(order.id, { includeInvoice: true });
@@ -1574,11 +1670,11 @@ function formatVnpayDate(date) {
 }
 
 function sanitizeVnpayOrderInfo(value) {
-  return String(value || 'Thanh toan goi workspace')
+  return String(value || 'Thanh toán gói workspace')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/Ä‘/g, 'd')
-    .replace(/Ä/g, 'D')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
     .replace(/[^a-zA-Z0-9 ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1685,7 +1781,10 @@ async function assertWorkspaceProjectLimit(workspaceId, plan) {
     [workspaceId],
   );
   if (plan.maxProjects > 0 && Number(row.count) >= plan.maxProjects) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace đã có đủ ${plan.maxProjects} dự án theo gói ${plan.name}. Hãy xóa bớt dự án cũ hoặc nâng cấp gói trước khi tạo dự án mới.`,
+    );
   }
 }
 
@@ -1699,7 +1798,10 @@ async function assertWorkspaceTaskLimit(workspaceId) {
     [workspaceId],
   );
   if (subscription.plan.maxTasks > 0 && Number(row.count) >= subscription.plan.maxTasks) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace đã có đủ ${subscription.plan.maxTasks} công việc theo gói ${subscription.plan.name}. Hãy xóa bớt công việc cũ hoặc nâng cấp gói để tạo thêm.`,
+    );
   }
 }
 
@@ -1727,21 +1829,53 @@ async function assertWorkspaceMemberLimit(workspaceId, userIds) {
     subscription.plan.maxMembers > 0 &&
     Number(row.count) + newMemberCount > subscription.plan.maxMembers
   ) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace chỉ được có tối đa ${subscription.plan.maxMembers} thành viên trong gói ${subscription.plan.name}. Hãy xóa bớt thành viên hoặc nâng cấp gói.`,
+    );
+  }
+}
+
+async function assertWorkspaceMember(workspaceId, userId) {
+  const rows = await query(
+    `SELECT 1
+     FROM workspace_members
+     WHERE workspace_id = ? AND user_id = ?
+     LIMIT 1`,
+    [workspaceId, userId],
+  );
+  if (rows.length === 0) {
+    throw httpError(
+      400,
+      'Người được chọn không thuộc workspace này. Hãy chọn một thành viên trong danh sách workspace.',
+    );
   }
 }
 
 async function assertWorkspaceMemberTotalLimit(workspaceId, memberCount) {
   const subscription = await getWorkspaceSubscription(workspaceId);
   if (subscription.plan.maxMembers > 0 && memberCount > subscription.plan.maxMembers) {
-    throw httpError(403, planLockedMessage);
+    throw httpError(
+      403,
+      `Workspace chỉ được có tối đa ${subscription.plan.maxMembers} thành viên trong gói ${subscription.plan.name}. Hãy giảm số người được chọn hoặc nâng cấp gói.`,
+    );
   }
 }
 
 async function assertWorkspaceFeature(workspaceId, featureKey) {
   const subscription = await getWorkspaceSubscription(workspaceId);
   if (!subscription.plan[featureKey]) {
-    throw httpError(403, planLockedMessage);
+    const featureNames = {
+      allowAnalytics: 'Xem báo cáo phân tích',
+      allowWipLimit: 'Giới hạn số công việc trong từng cột',
+      allowRequirementApproval: 'Gửi và duyệt yêu cầu kỹ thuật',
+      allowAttachment: 'Đính kèm tệp',
+    };
+    const featureName = featureNames[featureKey] || 'Tính năng này';
+    throw httpError(
+      403,
+      `${featureName} chưa có trong gói ${subscription.plan.name}. Hãy chọn gói phù hợp hơn để sử dụng tính năng này.`,
+    );
   }
 }
 
@@ -1986,8 +2120,8 @@ async function completeRegistration(verification, credentials) {
       [
         makeId('log'),
         userId,
-        'ÄÄƒng kÃ½ tÃ i khoáº£n',
-        `${lockedVerification.full_name} Ä‘Ã£ xÃ¡c thá»±c email vÃ  Ä‘Äƒng kÃ½ tÃ i khoáº£n má»›i.`,
+        'Đăng ký tài khoản',
+        `${lockedVerification.full_name} đã xác thực email và đăng ký tài khoản mới.`,
       ],
     );
 
@@ -2041,7 +2175,7 @@ async function sendRegistrationVerificationEmail({
           <td style="padding:0 32px 24px">
             <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:18px;padding:22px;text-align:center">
               <div style="color:#6d28d9;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase">
-                MÃ£ xÃ¡c thá»±c cá»§a báº¡n
+                Mã xác thực của bạn
               </div>
               <div style="color:#111827;font-size:34px;font-weight:800;letter-spacing:9px;padding-top:12px">
                 ${safeOtp}
@@ -2056,33 +2190,33 @@ async function sendRegistrationVerificationEmail({
           <td style="padding:0 32px 24px;text-align:center">
             <a href="${safeVerificationLink}"
                style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:15px 28px;border-radius:12px">
-              XÃ¡c thá»±c tÃ i khoáº£n
+              Xác thực tài khoản
             </a>
           </td>
         </tr>`;
     const textContent = method === 'OTP'
-      ? `Xin chÃ o ${fullName}. OTP cá»§a báº¡n lÃ  ${otp}.`
+      ? `Xin chào ${fullName}. OTP của bạn là ${otp}.`
       : method === 'LINK'
-        ? `Xin chÃ o ${fullName}. Link xÃ¡c thá»±c: ${verificationLink}`
-        : `Xin chÃ o ${fullName}. OTP: ${otp}. Link xÃ¡c thá»±c: ${verificationLink}`;
+        ? `Xin chào ${fullName}. Link xác thực: ${verificationLink}`
+        : `Xin chào ${fullName}. OTP: ${otp}. Link xác thực: ${verificationLink}`;
 
     await transporter.sendMail({
       from:
         process.env.EMAIL_FROM ||
         'Productivity Manager <no-reply@example.com>',
       to: email,
-      subject: 'XÃ¡c thá»±c Ä‘Äƒng kÃ½ Productivity Manager',
+      subject: 'Xác thực đăng ký Productivity Manager',
       text: textContent,
       html: `<!doctype html>
 <html lang="vi">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>XÃ¡c thá»±c Ä‘Äƒng kÃ½</title>
+    <title>Xác thực đăng ký</title>
   </head>
   <body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,sans-serif;color:#111827">
     <div style="display:none;max-height:0;overflow:hidden;color:transparent">
-      HoÃ n táº¥t xÃ¡c thá»±c tÃ i khoáº£n Productivity Manager cá»§a báº¡n.
+      Hoàn tất xác thực tài khoản Productivity Manager của bạn.
     </div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f4f6">
       <tr>
@@ -2095,15 +2229,15 @@ async function sendRegistrationVerificationEmail({
                   Productivity Manager
                 </div>
                 <div style="color:#ffffff;font-size:27px;font-weight:800;padding-top:8px">
-                  XÃ¡c thá»±c email Ä‘Äƒng kÃ½
+                  Xác thực email đăng ký
                 </div>
               </td>
             </tr>
             <tr>
               <td style="padding:30px 32px 18px">
-                <div style="font-size:19px;font-weight:800">Xin chÃ o ${safeFullName},</div>
+                <div style="font-size:19px;font-weight:800">Xin chào ${safeFullName},</div>
                 <p style="margin:12px 0 0;color:#4b5563;font-size:15px;line-height:1.65">
-                  Cáº£m Æ¡n báº¡n Ä‘Ã£ Ä‘Äƒng kÃ½. HÃ£y hoÃ n táº¥t bÆ°á»›c xÃ¡c thá»±c bÃªn dÆ°á»›i Ä‘á»ƒ báº¯t Ä‘áº§u quáº£n lÃ½ workspace, project vÃ  task.
+                  Cảm ơn bạn đã đăng ký. Hãy hoàn tất bước xác thực bên dưới để bắt đầu quản lý workspace, project và task.
                 </p>
               </td>
             </tr>
@@ -2112,14 +2246,14 @@ async function sendRegistrationVerificationEmail({
             <tr>
               <td style="padding:0 32px 28px">
                 <div style="background:#eff6ff;border-radius:14px;padding:16px;color:#1e3a8a;font-size:13px;line-height:1.55">
-                  MÃ£ hoáº·c liÃªn káº¿t sáº½ háº¿t háº¡n sau <strong>${registrationOtpTtlMinutes} phÃºt</strong>.
-                  Náº¿u báº¡n khÃ´ng thá»±c hiá»‡n Ä‘Äƒng kÃ½ nÃ y, hÃ£y bá» qua email.
+                  Mã hoặc liên kết sẽ hết hạn sau <strong>${registrationOtpTtlMinutes} phút</strong>.
+                  Nếu bạn không thực hiện đăng ký này, hãy bỏ qua email.
                 </div>
               </td>
             </tr>
             <tr>
               <td style="border-top:1px solid #e5e7eb;padding:20px 32px;color:#9ca3af;font-size:12px;line-height:1.5;text-align:center">
-                Email tá»± Ä‘á»™ng tá»« Productivity Manager. Vui lÃ²ng khÃ´ng tráº£ lá»i email nÃ y.
+                Email tự động từ Productivity Manager. Vui lòng không trả lời email này.
               </td>
             </tr>
           </table>
@@ -2169,6 +2303,39 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
+}
+
+async function insertProjectWithUniqueCode({
+  projectId,
+  workspaceId,
+  name,
+  description,
+  deadline,
+}) {
+  const normalizedName = String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  const prefix = (normalizedName.slice(0, 3) || 'PRJ').padEnd(3, 'X');
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const code = `${prefix}-${crypto.randomInt(100000, 1000000)}`;
+    try {
+      await execute(
+        `INSERT INTO projects (id, workspace_id, name, description, code, deadline, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
+        [projectId, workspaceId, name, description, code, toSqlDate(deadline)],
+      );
+      return code;
+    } catch (error) {
+      if (error?.code !== 'ER_DUP_ENTRY') throw error;
+    }
+  }
+
+  throw httpError(503, 'Chưa thể tạo mã dự án duy nhất. Vui lòng thử lại.');
 }
 
 function makeId(prefix) {
@@ -2366,6 +2533,120 @@ async function ensureWorkspaceMembers(workspaceId, users, ownerId = null) {
   }
 }
 
+function normalizeTaskEditableItems(items, itemLabel) {
+  if (!Array.isArray(items)) {
+    throw httpError(400, `Danh sách ${itemLabel} không hợp lệ.`);
+  }
+
+  const seenIds = new Set();
+  return items.map((item) => {
+    const source = item && typeof item === 'object' ? item : { title: item };
+    const id = source.id ? String(source.id).trim() : null;
+    const title = String(source.title || '').trim();
+    if (!title) {
+      throw httpError(400, `Nội dung ${itemLabel} không được để trống.`);
+    }
+    if (id) {
+      if (seenIds.has(id)) {
+        throw httpError(400, `Danh sách ${itemLabel} có dữ liệu bị trùng.`);
+      }
+      seenIds.add(id);
+    }
+    return { id, title };
+  });
+}
+
+async function syncTaskChecklistItems(taskId, items) {
+  const existingRows = await query(
+    'SELECT id FROM checklist_items WHERE task_id = ?',
+    [taskId],
+  );
+  const existingIds = new Set(existingRows.map((row) => String(row.id)));
+  const retainedIds = items.filter((item) => item.id).map((item) => item.id);
+
+  for (const id of retainedIds) {
+    if (!existingIds.has(id)) {
+      throw httpError(400, 'Có checklist không thuộc task này. Vui lòng tải lại.');
+    }
+  }
+
+  if (retainedIds.length === 0) {
+    await execute('DELETE FROM checklist_items WHERE task_id = ?', [taskId]);
+  } else {
+    const placeholders = retainedIds.map(() => '?').join(',');
+    await execute(
+      `DELETE FROM checklist_items
+       WHERE task_id = ? AND id NOT IN (${placeholders})`,
+      [taskId, ...retainedIds],
+    );
+  }
+
+  for (const [index, item] of items.entries()) {
+    if (item.id) {
+      await execute(
+        `UPDATE checklist_items
+         SET title = ?, position = ?
+         WHERE id = ? AND task_id = ?`,
+        [item.title, index + 1, item.id, taskId],
+      );
+    } else {
+      await execute(
+        `INSERT INTO checklist_items
+           (id, task_id, title, is_completed, position)
+         VALUES (?, ?, ?, FALSE, ?)`,
+        [makeId('ci'), taskId, item.title, index + 1],
+      );
+    }
+  }
+}
+
+async function syncTaskRequirements(taskId, items) {
+  const existingRows = await query(
+    'SELECT id FROM task_requirements WHERE task_id = ?',
+    [taskId],
+  );
+  const existingIds = new Set(existingRows.map((row) => String(row.id)));
+  const retainedIds = items.filter((item) => item.id).map((item) => item.id);
+
+  for (const id of retainedIds) {
+    if (!existingIds.has(id)) {
+      throw httpError(
+        400,
+        'Có yêu cầu kỹ thuật không thuộc task này. Vui lòng tải lại.',
+      );
+    }
+  }
+
+  if (retainedIds.length === 0) {
+    await execute('DELETE FROM task_requirements WHERE task_id = ?', [taskId]);
+  } else {
+    const placeholders = retainedIds.map(() => '?').join(',');
+    await execute(
+      `DELETE FROM task_requirements
+       WHERE task_id = ? AND id NOT IN (${placeholders})`,
+      [taskId, ...retainedIds],
+    );
+  }
+
+  for (const [index, item] of items.entries()) {
+    if (item.id) {
+      await execute(
+        `UPDATE task_requirements
+         SET title = ?, position = ?
+         WHERE id = ? AND task_id = ?`,
+        [item.title, index + 1, item.id, taskId],
+      );
+    } else {
+      await execute(
+        `INSERT INTO task_requirements
+           (id, task_id, title, status, position)
+         VALUES (?, ?, ?, 'NOT_SUBMITTED', ?)`,
+        [makeId('req'), taskId, item.title, index + 1],
+      );
+    }
+  }
+}
+
 async function syncWorkspaceMembers(workspaceId, memberIds, ownerId) {
   const selectedIds = [...new Set([
     ownerId,
@@ -2381,6 +2662,33 @@ async function syncWorkspaceMembers(workspaceId, memberIds, ownerId) {
   const validUsers = await getUsersByIds(validIds);
   const placeholders = validIds.map(() => '?').join(',');
 
+  const removedProjectMembers = await query(
+    `SELECT pm.user_id, pm.project_id, p.name AS project_name
+     FROM project_members pm
+     JOIN projects p ON p.id = pm.project_id
+     WHERE p.workspace_id = ?
+       AND pm.user_id NOT IN (${placeholders})`,
+    [workspaceId, ...validIds],
+  );
+  for (const removedMember of removedProjectMembers) {
+    await createNotification({
+      targetUserId: removedMember.user_id,
+      title: 'Bạn đã được xóa khỏi dự án',
+      message: `Bạn không còn là thành viên của dự án “${removedMember.project_name}”. Các task đã giao cho bạn trong dự án này sẽ được chuyển về trạng thái chưa phân công.`,
+      type: 'PROJECT_MEMBER_REMOVED',
+      projectId: removedMember.project_id,
+    });
+  }
+
+  await execute(
+    `UPDATE tasks t
+     JOIN projects p ON p.id = t.project_id
+     SET t.assignee_id = NULL
+     WHERE p.workspace_id = ?
+       AND t.assignee_id IS NOT NULL
+       AND t.assignee_id NOT IN (${placeholders})`,
+    [workspaceId, ...validIds],
+  );
   await execute(
     `DELETE FROM project_members
      WHERE project_id IN (SELECT id FROM projects WHERE workspace_id = ?)
@@ -2408,10 +2716,10 @@ async function ensureProjectMembers(projectId, users) {
 
 async function createDefaultLists(projectId, allowWipLimit = true) {
   const defaults = [
-    ['Cáº§n lÃ m', 1, 5, true],
-    ['Äang lÃ m', 2, 4, true],
-    ['Kiá»ƒm tra', 3, 3, true],
-    ['ÄÃ£ xong', 4, null, false],
+    ['Cần làm', 1, 5, true],
+    ['Đang làm', 2, 4, true],
+    ['Kiểm tra', 3, 3, true],
+    ['Đã xong', 4, null, false],
   ];
 
   for (const [name, position, wipLimit, enabled] of defaults) {
@@ -2657,8 +2965,8 @@ async function notifyConversationMembers(conversationId, senderId, content) {
   const members = await getConversationMembers(conversationId);
   const sender = members.find((member) => member.userId === senderId);
   const title = conversation.type === 'GROUP'
-    ? `Tin nháº¯n má»›i trong ${conversation.title || conversation.workspace_name || 'nhÃ³m'}`
-    : `Tin nháº¯n má»›i tá»« ${sender?.fullName || 'Ä‘á»“ng Ä‘á»™i'}`;
+    ? `Tin nhắn mới trong ${conversation.title || conversation.workspace_name || 'nhóm'}`
+    : `Tin nhắn mới từ ${sender?.fullName || 'đồng đội'}`;
 
   for (const member of members) {
     if (member.userId === senderId) continue;
@@ -2695,10 +3003,10 @@ async function reviewApprovalRequest(id, reviewerId, status, rejectReason = null
 
   await createNotification({
     targetUserId: request.userId,
-    title: normalizedStatus === 'APPROVED' ? 'YÃªu cáº§u Ä‘Ã£ Ä‘Æ°á»£c duyá»‡t' : 'YÃªu cáº§u bá»‹ tá»« chá»‘i',
+    title: normalizedStatus === 'APPROVED' ? 'Yêu cầu đã được duyệt' : 'Yêu cầu bị từ chối',
     message: normalizedStatus === 'APPROVED'
-      ? `Requirement trong task â€œ${request.taskTitle}â€ Ä‘Ã£ Ä‘Æ°á»£c phÃª duyá»‡t.`
-      : `Requirement trong task â€œ${request.taskTitle}â€ bá»‹ tá»« chá»‘i. ${rejectReason || ''}`.trim(),
+      ? `Requirement trong task “${request.taskTitle}” đã được phê duyệt.`
+      : `Requirement trong task “${request.taskTitle}” bị từ chối. ${rejectReason || ''}`.trim(),
     type: normalizedStatus === 'APPROVED' ? 'APPROVAL_APPROVED' : 'APPROVAL_REJECTED',
     taskId: request.taskId,
     projectId: request.projectId,
@@ -2708,10 +3016,10 @@ async function reviewApprovalRequest(id, reviewerId, status, rejectReason = null
     request.taskId,
     reviewerId,
     normalizedStatus === 'APPROVED' ? 'APPROVAL_APPROVED' : 'APPROVAL_REJECTED',
-    normalizedStatus === 'APPROVED' ? 'PhÃª duyá»‡t yÃªu cáº§u ká»¹ thuáº­t' : 'Tá»« chá»‘i yÃªu cáº§u ká»¹ thuáº­t',
+    normalizedStatus === 'APPROVED' ? 'Phê duyệt yêu cầu kỹ thuật' : 'Từ chối yêu cầu kỹ thuật',
     normalizedStatus === 'APPROVED'
-      ? `Requirement â€œ${request.requirementTitle}â€ Ä‘Ã£ Ä‘Æ°á»£c phÃª duyá»‡t.`
-      : `Requirement â€œ${request.requirementTitle}â€ bá»‹ tá»« chá»‘i.`,
+      ? `Requirement “${request.requirementTitle}” đã được phê duyệt.`
+      : `Requirement “${request.requirementTitle}” bị từ chối.`,
   );
 
   if (normalizedStatus === 'APPROVED') {
@@ -2736,7 +3044,7 @@ async function moveTaskToDoneIfAllRequirementsApproved(taskId) {
   if (total === 0 || notApproved > 0) return;
 
   const task = await getTaskById(taskId);
-  const doneListId = await getListIdByName(task.projectId, 'ÄÃ£ xong');
+  const doneListId = await getListIdByName(task.projectId, 'Đã xong');
   await execute('UPDATE tasks SET list_id = ? WHERE id = ?', [doneListId, taskId]);
 }
 
@@ -2799,7 +3107,7 @@ function projectBaseSelect() {
       SELECT
         t.project_id,
         COUNT(*) AS total_tasks,
-        SUM(CASE WHEN l.name = 'ÄÃ£ xong' THEN 1 ELSE 0 END) AS completed_tasks
+        SUM(CASE WHEN l.name = 'Đã xong' THEN 1 ELSE 0 END) AS completed_tasks
       FROM tasks t
       JOIN task_lists l ON l.id = t.list_id
       GROUP BY t.project_id
@@ -3109,10 +3417,10 @@ function mapConversation(row, members, lastMessageRow, unreadCount, currentUserI
   const otherMembers = members.filter((member) => member.userId !== currentUserId);
   const directTitle = otherMembers.length > 0
     ? otherMembers.map((member) => member.fullName).join(', ')
-    : 'Tin nháº¯n cÃ¡ nhÃ¢n';
+    : 'Tin nhắn cá nhân';
   const title = row.type === 'DIRECT'
     ? directTitle
-    : row.title || row.workspace_name || 'NhÃ³m chat';
+    : row.title || row.workspace_name || 'Nhóm chat';
   const avatarText = row.type === 'DIRECT'
     ? (otherMembers[0]?.avatarText || 'DM')
     : initials(title);
@@ -3189,6 +3497,19 @@ function mapWorkspace(row) {
   };
 }
 
+function mapWorkspaceMember(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    globalRole: row.role,
+    workspaceRole: row.member_role,
+    avatarText: row.avatar_text || initials(row.full_name || row.email),
+    isActive: Boolean(row.is_active),
+    isOwner: Boolean(row.is_owner),
+  };
+}
+
 function mapProject(row) {
   const totalTasks = Number(row.total_tasks || 0);
   const completedTasks = Number(row.completed_tasks || 0);
@@ -3228,7 +3549,7 @@ function mapTask(row) {
     description: row.description || '',
     creatorId: row.creator_id,
     assigneeId: row.assignee_id,
-    assigneeName: row.assignee_name || 'ChÆ°a phÃ¢n cÃ´ng',
+    assigneeName: row.assignee_name || 'Chưa phân công',
     assigneeAvatar: row.assignee_avatar || 'NA',
     priority: row.priority,
     status: row.list_name,
@@ -3319,7 +3640,7 @@ function mapActivityLog(row) {
     id: row.id,
     workspaceId: row.workspace_id,
     userId: row.user_id,
-    userName: row.full_name || 'Há»‡ thá»‘ng',
+    userName: row.full_name || 'Hệ thống',
     userAvatar: row.avatar_text || 'SY',
     actionType: row.action_type,
     title: row.title,
@@ -3376,13 +3697,13 @@ function formatDateTime(value) {
 function requirementStatusLabel(status) {
   switch (status) {
     case 'WAITING':
-      return 'Äang chá» duyá»‡t';
+      return 'Đang chờ duyệt';
     case 'APPROVED':
-      return 'ÄÃ£ duyá»‡t';
+      return 'Đã duyệt';
     case 'REJECTED':
-      return 'Bá»‹ tá»« chá»‘i';
+      return 'Bị từ chối';
     default:
-      return 'ChÆ°a gá»­i';
+      return 'Chưa gửi';
   }
 }
 

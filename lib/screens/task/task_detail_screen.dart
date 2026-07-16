@@ -5,12 +5,19 @@ import '../../data/mock_users.dart';
 import '../../services/app_data_service.dart';
 import '../../utils/app_notification_service.dart';
 import '../../utils/role_permissions.dart';
+import 'create_edit_task_screen.dart';
 
 class TaskDetailScreen extends StatefulWidget {
   final MockTask task;
   final MockUser? currentUser;
+  final String? workspaceId;
 
-  const TaskDetailScreen({super.key, required this.task, this.currentUser});
+  const TaskDetailScreen({
+    super.key,
+    required this.task,
+    this.currentUser,
+    this.workspaceId,
+  });
 
   @override
   State<TaskDetailScreen> createState() => _TaskDetailScreenState();
@@ -22,12 +29,25 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   List<RequirementData> requirements = const [];
   List<CommentData> comments = const [];
   bool isLoading = true;
+  bool isOpeningEditor = false;
 
   final commentController = TextEditingController();
 
   bool get canApproveRequirement {
     final user = widget.currentUser;
     return user != null && RolePermissions.canApproveRequirements(user);
+  }
+
+  bool get canEditTask {
+    final user = widget.currentUser;
+    return user != null && RolePermissions.canEditTask(user);
+  }
+
+  bool get canSubmitRequirement {
+    final user = widget.currentUser;
+    return user != null &&
+        RolePermissions.isMember(user) &&
+        task.assigneeId == user.id;
   }
 
   @override
@@ -54,7 +74,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         comments = detail.comments;
         isLoading = false;
       });
-      await AppNotificationService.scheduleTaskDeadlineReminder(detail.task);
+      if (widget.currentUser?.id == detail.task.assigneeId) {
+        await AppNotificationService.scheduleTaskDeadlineReminder(detail.task);
+      } else {
+        await AppNotificationService.cancelTaskDeadlineReminders(
+          detail.task.id,
+        );
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -105,6 +131,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> submitRequirement(RequirementData requirement) async {
+    if (!canSubmitRequirement) {
+      showMessage('Chỉ người được giao task mới có thể gửi yêu cầu duyệt.');
+      return;
+    }
     try {
       await AppDataService.submitRequirement(requirement.id);
       await loadDetail();
@@ -134,37 +164,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Future<void> rejectRequirement(RequirementData requirement) async {
-    final reasonController = TextEditingController();
-
     final reason = await showDialog<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Lý do từ chối'),
-          content: TextField(
-            controller: reasonController,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Nhập lý do cần sửa đổi...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Hủy'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context, reasonController.text.trim());
-              },
-              child: const Text('Xác nhận'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const RequirementRejectionDialog(),
     );
 
-    if (reason == null || reason.isEmpty) return;
+    if (reason == null || !mounted) return;
 
     try {
       await AppDataService.reviewRequirement(
@@ -209,6 +214,44 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  Future<void> openEditTask() async {
+    if (!canEditTask || isOpeningEditor) return;
+    setState(() => isOpeningEditor = true);
+
+    try {
+      var workspaceId = widget.workspaceId ?? '';
+      if (workspaceId.isEmpty) {
+        final project = await AppDataService.fetchProject(task.projectId);
+        workspaceId = project.workspaceId;
+      }
+      if (workspaceId.isEmpty) {
+        throw StateError('Không xác định được workspace của task.');
+      }
+      if (!mounted) return;
+
+      final updatedTask = await Navigator.push<MockTask>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CreateEditTaskScreen(
+            projectId: task.projectId,
+            workspaceId: workspaceId,
+            existingTask: task,
+            currentUser: widget.currentUser,
+          ),
+        ),
+      );
+      if (!mounted || updatedTask == null) return;
+
+      setState(() => task = updatedTask);
+      await loadDetail();
+      if (mounted) showMessage('Đã cập nhật và phân công lại task.');
+    } catch (error) {
+      if (mounted) showMessage('Không thể mở chỉnh sửa task: $error');
+    } finally {
+      if (mounted) setState(() => isOpeningEditor = false);
+    }
+  }
+
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
@@ -237,6 +280,23 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         title: Text(task.title),
         backgroundColor: const Color(0xFF7C3AED),
         foregroundColor: Colors.white,
+        actions: [
+          if (canEditTask)
+            IconButton(
+              tooltip: 'Chỉnh sửa và phân công',
+              onPressed: isOpeningEditor ? null : openEditTask,
+              icon: isOpeningEditor
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.edit_rounded),
+            ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: loadDetail,
@@ -264,6 +324,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         return _RequirementTile(
                           requirement: requirement,
                           managerMode: canApproveRequirement,
+                          canSubmit: canSubmitRequirement,
                           onSubmit: () => submitRequirement(requirement),
                           onApprove: () => approveRequirement(requirement),
                           onReject: () => rejectRequirement(requirement),
@@ -341,6 +402,79 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class RequirementRejectionDialog extends StatefulWidget {
+  const RequirementRejectionDialog({super.key});
+
+  @override
+  State<RequirementRejectionDialog> createState() =>
+      _RequirementRejectionDialogState();
+}
+
+class _RequirementRejectionDialogState
+    extends State<RequirementRejectionDialog> {
+  late final TextEditingController reasonController;
+  late final FocusNode reasonFocusNode;
+  String? errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    reasonController = TextEditingController();
+    reasonFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    reasonFocusNode.dispose();
+    reasonController.dispose();
+    super.dispose();
+  }
+
+  void close() {
+    reasonFocusNode.unfocus();
+    Navigator.of(context).pop();
+  }
+
+  void submit() {
+    final reason = reasonController.text.trim();
+    if (reason.isEmpty) {
+      setState(() => errorText = 'Vui lòng nhập lý do từ chối');
+      reasonFocusNode.requestFocus();
+      return;
+    }
+
+    reasonFocusNode.unfocus();
+    Navigator.of(context).pop(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Lý do từ chối'),
+      content: TextField(
+        controller: reasonController,
+        focusNode: reasonFocusNode,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 3,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) {
+          if (errorText != null) setState(() => errorText = null);
+        },
+        onSubmitted: (_) => submit(),
+        decoration: InputDecoration(
+          hintText: 'Nhập lý do cần sửa đổi...',
+          errorText: errorText,
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: close, child: const Text('Hủy')),
+        FilledButton(onPressed: submit, child: const Text('Xác nhận')),
+      ],
     );
   }
 }
@@ -423,7 +557,7 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -469,7 +603,7 @@ class _SectionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 14),
@@ -483,6 +617,7 @@ class _SectionCard extends StatelessWidget {
 class _RequirementTile extends StatelessWidget {
   final RequirementData requirement;
   final bool managerMode;
+  final bool canSubmit;
   final VoidCallback onSubmit;
   final VoidCallback onApprove;
   final VoidCallback onReject;
@@ -490,6 +625,7 @@ class _RequirementTile extends StatelessWidget {
   const _RequirementTile({
     required this.requirement,
     required this.managerMode,
+    required this.canSubmit,
     required this.onSubmit,
     required this.onApprove,
     required this.onReject,
@@ -523,7 +659,9 @@ class _RequirementTile extends StatelessWidget {
             children: [
               _Badge(label: requirement.statusLabel, color: color),
               const Spacer(),
-              if (!managerMode && requirement.status == 'NOT_SUBMITTED')
+              if (!managerMode &&
+                  canSubmit &&
+                  requirement.status == 'NOT_SUBMITTED')
                 TextButton(onPressed: onSubmit, child: const Text('Gửi duyệt')),
               if (managerMode && requirement.status == 'WAITING') ...[
                 TextButton(
@@ -540,6 +678,32 @@ class _RequirementTile extends StatelessWidget {
               ],
             ],
           ),
+          if (!managerMode &&
+              !canSubmit &&
+              requirement.status == 'NOT_SUBMITTED') ...[
+            const SizedBox(height: 8),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: Color(0xFF6B7280),
+                ),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Chỉ thành viên được giao task mới có thể gửi duyệt.',
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (requirement.rejectReason != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -594,7 +758,7 @@ BoxDecoration _cardDecoration() {
     borderRadius: BorderRadius.circular(18),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.06),
+        color: Colors.black.withValues(alpha: 0.06),
         blurRadius: 18,
         offset: const Offset(0, 8),
       ),

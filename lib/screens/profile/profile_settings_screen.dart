@@ -18,14 +18,14 @@ import '../billing/billing_history_screen.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   final MockUser user;
-  final MockProject project;
+  final MockProject? project;
   final List<MockTask> tasks;
 
   const ProfileSettingsScreen({
     super.key,
     required this.user,
-    required this.project,
-    required this.tasks,
+    this.project,
+    this.tasks = const [],
   });
 
   @override
@@ -229,6 +229,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(dialogContext);
+                await AppNotificationService.cancelAll();
                 await AppDataService.logout();
 
                 if (!mounted) return;
@@ -287,11 +288,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: const Color(0xFFF5F7FB),
-          bottomNavigationBar: _ProfileBottomNavBar(
-            user: currentUser,
-            project: widget.project,
-            tasks: widget.tasks,
-          ),
+          bottomNavigationBar: widget.project == null
+              ? null
+              : _ProfileBottomNavBar(
+                  user: currentUser,
+                  project: widget.project!,
+                  tasks: widget.tasks,
+                ),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 90),
@@ -308,7 +311,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _ProfileMainCard(
                       user: currentUser,
-                      projectName: widget.project.name,
+                      projectName:
+                          widget.project?.name ?? 'Chưa tham gia workspace',
                     ),
                   ),
 
@@ -326,7 +330,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       children: [
                         _StatisticCard(
                           title: 'Dự án hiện tại',
-                          value: '1',
+                          value: widget.project == null ? '0' : '1',
                           icon: Icons.folder_open_rounded,
                           color: const Color(0xFF2563EB),
                         ),
@@ -560,7 +564,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'JWT Token đang được ghi nhớ trên thiết bị',
+                                    'Phiên đăng nhập được lưu trên thiết bị khi bạn bật “Ghi nhớ đăng nhập”',
                                     style: TextStyle(
                                       color: Color(0xFF374151),
                                       fontWeight: FontWeight.w700,

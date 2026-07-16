@@ -17,23 +17,16 @@ class CreateProjectScreen extends StatefulWidget {
 
 class _CreateProjectScreenState extends State<CreateProjectScreen> {
   final TextEditingController nameController = TextEditingController();
-  final TextEditingController codeController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
 
   DateTime selectedDeadline = DateTime.now().add(const Duration(days: 14));
 
   void createProject() {
     final name = nameController.text.trim();
-    final code = codeController.text.trim().toUpperCase();
     final description = descriptionController.text.trim();
 
     if (name.isEmpty) {
       showMessage('Tên dự án không được bỏ trống');
-      return;
-    }
-
-    if (code.isEmpty) {
-      showMessage('Mã dự án không được bỏ trống');
       return;
     }
 
@@ -42,7 +35,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
       workspaceId: widget.workspaceId,
       name: name,
       description: description,
-      code: code,
+      code: '',
       deadline: formatDeadline(selectedDeadline),
       progress: 0,
       totalTasks: 0,
@@ -85,7 +78,6 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   @override
   void dispose() {
     nameController.dispose();
-    codeController.dispose();
     descriptionController.dispose();
     super.dispose();
   }
@@ -96,9 +88,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
         ? 'Dự án mới'
         : nameController.text.trim();
 
-    final previewCode = codeController.text.trim().isEmpty
-        ? 'PRJ-001'
-        : codeController.text.trim().toUpperCase();
+    const previewCode = 'Mã được tạo tự động';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
@@ -143,18 +133,35 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
 
                           const SizedBox(height: 16),
 
-                          const _FieldLabel(
-                            label: 'Mã dự án',
-                            requiredField: true,
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: codeController,
-                            onChanged: (_) => setState(() {}),
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: _inputDecoration(
-                              hintText: 'Ví dụ: MOB-003',
-                              icon: Icons.qr_code_2_rounded,
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFBFDBFE),
+                              ),
+                            ),
+                            child: const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome_rounded,
+                                  color: Color(0xFF2563EB),
+                                ),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Mã dự án sẽ được hệ thống tạo tự động khi lưu và được đảm bảo không trùng với dự án khác.',
+                                    style: TextStyle(
+                                      color: Color(0xFF1E3A8A),
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
 

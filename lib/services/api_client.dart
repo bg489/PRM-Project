@@ -10,7 +10,7 @@ class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
 
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => message;
 }
 
 class ApiClient {
@@ -33,10 +33,14 @@ class ApiClient {
     _token = prefs.getString(_tokenKey);
   }
 
-  Future<void> setToken(String token) async {
+  Future<void> setToken(String token, {bool persist = true}) async {
     _token = token;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, token);
+    if (persist) {
+      await prefs.setString(_tokenKey, token);
+    } else {
+      await prefs.remove(_tokenKey);
+    }
   }
 
   Future<void> clearToken() async {
